@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button, Dropdown, Flex, Grid, theme } from "antd";
@@ -22,7 +24,10 @@ import { useAppTour } from "@/components/app-tour";
 import { NotificationBell } from "@/components/notification-bell";
 
 export function DashboardHeader() {
-  const { user, signOut } = useAuth();
+  const { user, providers, signOut } = useAuth();
+  const photo = providers.find((item) => item.providerId === "google.com")?.photoURL ?? null;
+  const [failedPhoto, setPhotoFailed] = useState<string | null>(null);
+  const photoFailed = failedPhoto === photo;
   const { token } = theme.useToken();
   const dark = useIsDark();
   const screens = Grid.useBreakpoint();
@@ -235,7 +240,7 @@ export function DashboardHeader() {
                     overflow: "hidden",
                   }}
                 >
-                  <UserOutlined />
+                  {photo && !photoFailed ? <Image src={photo} alt="" width={34} height={34} unoptimized referrerPolicy="no-referrer" onError={() => setPhotoFailed(photo)} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserOutlined />}
                 </span>
                 <DownOutlined style={{ fontSize: 10 }} />
               </button>

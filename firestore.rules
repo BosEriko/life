@@ -2,9 +2,16 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function googleSignInAllowed(userId) {
+      return request.auth.token.firebase.sign_in_provider != 'google.com'
+        || !exists(/databases/$(database)/documents/users/$(userId)/profile/current)
+        || get(/databases/$(database)/documents/users/$(userId)/profile/current).data.get('googleSignIn', true) != false;
+    }
+
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null
-        && request.auth.uid == userId;
+        && request.auth.uid == userId
+        && googleSignInAllowed(userId);
     }
 
     match /claudeAccess/{userId} {

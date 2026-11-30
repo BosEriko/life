@@ -25,7 +25,7 @@ import {
   SafetyOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
-import { useAuth } from "@/components/auth-provider";
+import { GOOGLE_SIGN_IN_DISABLED, useAuth } from "@/components/auth-provider";
 import { DeviceScreenshot } from "@/components/device-screenshot";
 import { Icon } from "@/components/icon";
 
@@ -90,6 +90,8 @@ function messageForError(error: unknown): string {
         return "An account already exists with this email. Sign in with the method you used originally.";
       case "auth/popup-blocked":
         return "Your browser blocked the sign-in popup. Allow popups and try again.";
+      case GOOGLE_SIGN_IN_DISABLED:
+        return "Google sign-in is turned off for this account. Sign in with your email and password.";
       case "auth/unauthorized-domain":
         return "This domain is not authorized for sign-in.";
       default:

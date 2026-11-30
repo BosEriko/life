@@ -1,4 +1,5 @@
-import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { FirebaseError } from "firebase/app";
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
 import { EMPTY_ONBOARDING, readOnboarding, type Onboarding, type OnboardingSection } from "@/lib/onboarding";
 import { NAV_IDS, readNavOrder, readOrder, readSubmenuOrder, SUBMENU_IDS, type NavId, type SubmenuOrder, type SubmenuSection } from "@/lib/nav-order";
@@ -26,9 +27,10 @@ export type Profile = {
   onboarding: Onboarding;
   navOrder: NavId[];
   submenuOrder: SubmenuOrder;
+  googleSignIn: boolean;
 };
 
-export type ProfileInput = Partial<Omit<Profile, "onboarding" | "navOrder" | "submenuOrder">>;
+export type ProfileInput = Partial<Omit<Profile, "onboarding" | "navOrder" | "submenuOrder" | "googleSignIn">>;
 
 export const EMPTY_PROFILE: Profile = {
   name: null,
@@ -43,6 +45,7 @@ export const EMPTY_PROFILE: Profile = {
   onboarding: EMPTY_ONBOARDING,
   navOrder: [...NAV_IDS],
   submenuOrder: readSubmenuOrder(undefined),
+  googleSignIn: true,
 };
 
 export function hasUnits(profile: Profile): boolean {
@@ -93,6 +96,7 @@ export function watchProfile(
         onboarding: readOnboarding(data.onboarding),
         navOrder: readNavOrder(data.navOrder),
         submenuOrder: readSubmenuOrder(data.submenuOrder),
+        googleSignIn: data.googleSignIn !== false,
       });
     },
     onError,
@@ -132,4 +136,17 @@ export function saveSubmenuOrder(uid: string, section: SubmenuSection, order: st
     { submenuOrder: { [section]: readOrder(order, SUBMENU_IDS[section]) }, updatedAt: serverTimestamp() },
     { merge: true },
   );
+}
+
+export function saveGoogleSignIn(uid: string, enabled: boolean) {
+  return setDoc(profileDoc(uid), { googleSignIn: enabled, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+export async function isGoogleSignInBlocked(uid: string) {
+  try {
+    const snapshot = await getDoc(profileDoc(uid));
+    return snapshot.data()?.googleSignIn === false;
+  } catch (error) {
+    return error instanceof FirebaseError && error.code === "permission-denied";
+  }
 }
