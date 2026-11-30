@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { Alert, App, Button, Card, Checkbox, Empty, Flex, Grid, Input, Pagination, Select, Spin, Tag, Typography, theme } from "antd";
-import { EditOutlined, EyeInvisibleOutlined, EyeOutlined, HolderOutlined, LockOutlined, PlusOutlined, SearchOutlined, SyncOutlined, TransactionOutlined, UnlockOutlined, UserAddOutlined, WalletOutlined } from "@ant-design/icons";
+import { CopyOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, HolderOutlined, LockOutlined, PlusOutlined, SearchOutlined, SyncOutlined, TransactionOutlined, UnlockOutlined, UserAddOutlined, WalletOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { PageHeading } from "@/components/page-heading";
 import { AppModal } from "@/components/app-modal";
@@ -11,10 +11,10 @@ import { FinanceRecordModal } from "@/components/finance-record-modal";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
 import { useFinanceHistory } from "@/components/use-health-history";
-import { ACCOUNT_TYPES, accountTextColor, debtStatus, isDebtAccount, money, sortAccounts, sortByLatestDebtRecord, type DebtAction, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
+import { ACCOUNT_TYPES, accountTextColor, debtStatus, isDebtAccount, money, recordValidation, sortAccounts, sortByLatestDebtRecord, type DebtAction, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { mergeById } from "@/lib/merge-records";
 import { autoSyncWise } from "@/models/wise";
-import { deleteFinanceAccount, deleteFinanceRecord, reorderFinanceAccounts, setFinanceAccountHidden, setFinanceAccountsLocked } from "@/models/users/finance";
+import { addFinanceRecord, deleteFinanceAccount, deleteFinanceRecord, reorderFinanceAccounts, setFinanceAccountHidden, setFinanceAccountsLocked } from "@/models/users/finance";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { FinanceOverview } from "@/components/finance-overview";
 import { EmergencyFundBanner } from "@/components/emergency-fund-banner";
@@ -82,6 +82,18 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
     if (!user) return;
     void deleteFinanceRecord(user.uid, record).catch(() => message.error("Could not delete the record."));
     message.success(navigator.onLine ? "Record deleted." : "Deleted offline. It will sync when you reconnect.");
+    history.refresh();
+  };
+  const duplicateRecord = (record: FinanceRecord) => {
+    if (!user) return;
+    const now = dayjs();
+    const copy: FinanceRecord = { ...record, id: crypto.randomUUID(), labels: [...record.labels], date: now.format("YYYY-MM-DD"), occurredAt: now.toISOString() };
+    delete copy.taskId;
+    delete copy.wiseId;
+    const error = recordValidation(copy, allAccounts);
+    if (error) { message.error(error); return; }
+    void addFinanceRecord(user.uid, copy, allAccounts).catch(() => message.error("Could not duplicate the record."));
+    message.success(navigator.onLine ? "Record duplicated." : "Duplicated offline. It will sync when you reconnect.");
     history.refresh();
   };
   const toggleHidden = (account: FinanceAccount) => {
@@ -158,6 +170,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
         amount={`${recordSign(record)}${money(record.amountMinor, record.currency)}`}
         amountColor={recordSign(record) === "+" ? token.colorSuccess : recordSign(record) === "−" ? token.colorError : token.colorText}
         actions={<>
+          <Tip title="Duplicate"><Button type="text" size="small" icon={<CopyOutlined />} aria-label={`Duplicate ${categoryName(record)} record`} onClick={() => duplicateRecord(record)} /></Tip>
           <Button type="text" size="small" icon={<EditOutlined />} aria-label={`Edit ${categoryName(record)} record`} onClick={() => setEditingRecord(record)} />
           <ConfirmDeleteButton ariaLabel={`Delete ${categoryName(record)} record`} tooltip="Delete record" hint="Tap again to delete this record" onConfirm={() => removeRecord(record)} />
         </>}
