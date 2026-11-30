@@ -932,3 +932,12 @@ body {
     animation: none;
   }
 }
+
+.block-link {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.block-link:hover,
+.block-link:focus-visible {
+  border-color: currentColor !important;
+}

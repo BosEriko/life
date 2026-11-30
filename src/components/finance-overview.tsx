@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { ArrowRightOutlined } from "@ant-design/icons";
 import { Alert, Card, Empty, Flex, Select, Spin, Typography, theme } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useHealthData } from "@/components/health-data-provider";
@@ -200,6 +202,9 @@ export function FinanceOverview() {
         ))}
       </div>
       {needHistory && !history.ready && !history.error && <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginTop: 12 }}>Loading older records…</Typography.Text>}
+      <Link href="/finance/analytics" className="block-link" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 16, padding: "14px 16px", borderRadius: token.borderRadiusLG, border: `1px solid ${token.colorBorderSecondary}`, background: token.colorBgContainer, color: token.colorPrimary, fontWeight: 600 }}>
+        See full analytics <ArrowRightOutlined aria-hidden />
+      </Link>
     </section>
   );
 }

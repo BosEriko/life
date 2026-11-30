@@ -1,6 +1,5 @@
 import {
   AppstoreOutlined,
-  BarChartOutlined,
   CheckSquareOutlined,
   DashboardOutlined,
   DatabaseOutlined,
@@ -50,7 +49,6 @@ export const SUBMENUS: Record<string, { label: string; tabs: SubmenuTab[] }> = {
       { href: "/finance/records", label: "Records", Icon: UnorderedListOutlined },
       { href: "/finance/debts", label: "Debts", Icon: InteractionOutlined },
       { href: "/finance/budgets", label: "Budgets", Icon: FundOutlined },
-      { href: "/finance/analytics", label: "Analytics", Icon: BarChartOutlined },
     ],
   },
   journal: {
