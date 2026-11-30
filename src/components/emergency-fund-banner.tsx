@@ -62,7 +62,7 @@ export function EmergencyFundCard({ fund, onGoal, onPeriod, ownerName }: { fund:
                 Average: {monthsText(period)} <DownOutlined style={{ fontSize: 10 }} />
               </Button>
             </Dropdown> : <span style={staticPill}>Average: {monthsText(period)}</span>}
-            {onGoal ? <Dropdown trigger={["click"]} menu={{ items: EMERGENCY_FUND_MONTHS.map((value) => ({ key: String(value), label: monthsText(value) })), selectable: true, selectedKeys: [String(goal)], onClick: ({ key }) => onGoal(Number(key)), style: { maxHeight: 280, overflowY: "auto" } }}>
+            {onGoal ? <Dropdown trigger={["click"]} menu={{ items: EMERGENCY_FUND_MONTHS.map((value) => ({ key: String(value), label: monthsText(value) })), selectable: true, selectedKeys: [String(goal)], onClick: ({ key }) => onGoal(Number(key)), className: "thin-scroll", style: { maxHeight: 280, overflowY: "auto" } }}>
               <Button type="text" size="small" aria-label={`Emergency fund goal: ${monthsText(goal)}. Change goal`} style={pillStyle}>
                 Goal: {monthsText(goal)} <DownOutlined style={{ fontSize: 10 }} />
               </Button>
