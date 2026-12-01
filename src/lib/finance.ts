@@ -82,6 +82,21 @@ export function emergencyFundSince(today: string, period: number) {
   return monthStart(today, period);
 }
 
+function monthlySpending(ids: Set<string>, records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], period: number, today: string) {
+  const until = monthStart(today, 0);
+  const since = monthStart(today, period);
+  const expenses = records.filter((record) => record.type === "expense" && ids.has(record.accountId) && record.date >= since && record.date < until);
+  const spent = expenses.reduce((sum, record) => sum + record.amountMinor, 0);
+  const firstMonth = expenses.reduce((min, record) => (record.date < min ? record.date : min), until);
+  const monthsCovered = Math.min(period, Math.max(1, monthsBetween(firstMonth, until)));
+  return { average: expenses.length ? Math.round(spent / monthsCovered) : 0, monthsCovered, hasExpenses: expenses.length > 0 };
+}
+
+export function averageMonthlySpending(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], currency: string, period: number, today: string) {
+  const ids = new Set(accounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics && account.currency === currency).map((account) => account.id));
+  return monthlySpending(ids, records, period, today);
+}
+
 export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], goal: number, period: number, today: string) {
   const counted = accounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics);
   if (counted.length === 0) return null;
@@ -93,12 +108,7 @@ export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceR
   const balance = inCurrency.reduce((sum, account) => sum + account.balanceMinor, 0);
 
   const until = monthStart(today, 0);
-  const since = monthStart(today, period);
-  const expenses = records.filter((record) => record.type === "expense" && ids.has(record.accountId) && record.date >= since && record.date < until);
-  const spent = expenses.reduce((sum, record) => sum + record.amountMinor, 0);
-  const firstMonth = expenses.reduce((min, record) => (record.date < min ? record.date : min), until);
-  const monthsCovered = Math.min(period, Math.max(1, monthsBetween(firstMonth, until)));
-  const average = expenses.length ? Math.round(spent / monthsCovered) : 0;
+  const { average, monthsCovered } = monthlySpending(ids, records, period, today);
   const historyStart = monthStart(today, monthsCovered);
   const incomes = records.filter((record) => record.type === "income" && ids.has(record.accountId) && record.date >= historyStart && record.date < until);
   const averageIncome = Math.round(incomes.reduce((sum, record) => sum + record.amountMinor, 0) / monthsCovered);

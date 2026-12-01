@@ -560,10 +560,21 @@ body.todo-board-grabbing * {
 
 .solid-surface-segmented.ant-segmented {
   background: rgba(0, 0, 0, 0.22);
+  border-radius: 999px !important;
+}
+
+.solid-surface-segmented .ant-segmented-item,
+.solid-surface-segmented .ant-segmented-thumb {
+  border-radius: 999px !important;
 }
 
 .solid-surface-segmented .ant-segmented-item {
   color: inherit;
+}
+
+.solid-surface-segmented .ant-segmented-item-selected,
+.solid-surface-segmented .ant-segmented-thumb {
+  box-shadow: none !important;
 }
 
 .debt-person-row {
