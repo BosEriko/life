@@ -1,6 +1,7 @@
 "use client";
 
-import { Select } from "antd";
+import { Select, theme } from "antd";
+import { CloseOutlined } from "@ant-design/icons";
 import type { FinanceCategory } from "@/lib/finance-categories";
 import { useHealthData } from "@/components/health-data-provider";
 import { CategoryBadge } from "@/components/finance-category-icon";
@@ -23,10 +24,14 @@ function categoryOptions(categories: FinanceCategory[], includeDeleted: boolean)
 
 const renderOption = (option: { label?: React.ReactNode; data: { depth?: number } }) => <div style={{ paddingLeft: option.data.depth ? 24 : 0, fontWeight: option.data.depth ? undefined : 600 }}>{option.label}</div>;
 
-export function CategoryMultiSelect({ value, onChange, ariaLabel, placeholder }: { value: string[]; onChange: (ids: string[]) => void; ariaLabel: string; placeholder?: string }) {
+export function CategoryMultiSelect({ value, onChange, ariaLabel, placeholder, className }: { value: string[]; onChange: (ids: string[]) => void; ariaLabel: string; placeholder?: string; className?: string }) {
   const { financeCategories: categories } = useHealthData();
+  const { token } = theme.useToken();
   const known = new Set(categories.map((category) => category.id));
   const current = value.filter((id) => known.has(id));
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const selected = new Set(current);
+  const folded = (id: string) => { const parent = byId.get(id)?.parentId; return !!parent && selected.has(parent); };
   const subsOf = (id: string) => categories.filter((category) => category.parentId === id && category.id !== DELETED_CATEGORY_ID).map((category) => category.id);
   function change(next: string[]) {
     const picked = new Set(next);
@@ -44,7 +49,25 @@ export function CategoryMultiSelect({ value, onChange, ariaLabel, placeholder }:
     }
     onChange(categoryTree(categories).map(({ category }) => category.id).filter((id) => picked.has(id)));
   }
-  return <Select mode="multiple" aria-label={ariaLabel} value={current} onChange={change} placeholder={placeholder} showSearch={{ optionFilterProp: "search" }} options={categoryOptions(categories, false)} optionRender={renderOption} maxTagCount="responsive" allowClear />;
+  return <Select mode="multiple" className={className} aria-label={ariaLabel} value={current} onChange={change} placeholder={placeholder} showSearch={{ optionFilterProp: "search" }} options={categoryOptions(categories, false)} optionRender={renderOption} maxTagCount="responsive" allowClear style={{ width: "100%" }}
+    tagRender={({ value: id, closable, onClose }) => {
+      if (folded(id as string)) return <span style={{ display: "none" }} />;
+      const category = byId.get(id as string);
+      const subs = category ? subsOf(category.id).filter((sub) => selected.has(sub)).length : 0;
+      return (
+        <span className="ant-select-selection-item category-tag" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, paddingInlineEnd: 8, maxWidth: "100%" }}>
+          {category && (
+            <span className="category-tag-icon">
+              <CategoryBadge category={category} size={16} />
+              {closable && <button type="button" className="category-tag-close" aria-label={`Remove ${category.name}`} onClick={(event) => { event.stopPropagation(); onClose(); }}><CloseOutlined /></button>}
+            </span>
+          )}
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{category?.name ?? id}</span>
+          {subs > 0 && <span style={{ padding: "0 6px", borderRadius: 999, background: token.colorPrimaryBg, color: token.colorPrimary, fontSize: 11, lineHeight: "16px", fontWeight: 600 }}>+{subs}</span>}
+        </span>
+      );
+    }}
+    maxTagPlaceholder={(omitted) => { const count = omitted.filter((item) => !folded(item.value as string)).length; return count ? `+${count}` : null; }} />;
 }
 
 export function CategorySelect({ value, onChange, disabled, ariaLabel, placeholder = "Select a category" }: { value?: string; onChange: (id: string) => void; disabled?: boolean; ariaLabel: string; placeholder?: string }) {

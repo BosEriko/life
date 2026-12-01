@@ -7,7 +7,7 @@ import dayjs from "dayjs";
 import { PageHeading } from "@/components/page-heading";
 import { AppModal } from "@/components/app-modal";
 import { FinanceAccountModal } from "@/components/finance-account-modal";
-import { FinanceRecordModal } from "@/components/finance-record-modal";
+import { accountOption, FinanceRecordModal } from "@/components/finance-record-modal";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
 import { useFinanceHistory } from "@/components/use-health-history";
@@ -21,6 +21,7 @@ import { EmergencyFundBanner } from "@/components/emergency-fund-banner";
 import { DebtProgressCard } from "@/components/debt-progress-card";
 import { AccountBadge, AccountTypeIcon, CategoryBadge } from "@/components/finance-category-icon";
 import { categoryPath, recordBadge, resolveCategory } from "@/lib/finance-categories";
+import { CategoryMultiSelect } from "@/components/finance-category-select";
 import { mergeSubsetOrder } from "@/lib/reorder";
 
 const DEBT_VERBS: Record<DebtAction, string> = { borrow: "Borrowed from", repay: "Repaid", lend: "Lent to", collect: "Collected from" };
@@ -54,6 +55,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
   const [editingRecord, setEditingRecord] = useState<FinanceRecord | null>(null);
   const [accountId, setAccountId] = useState("all");
   const [recordType, setRecordType] = useState("all");
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [accountType, setAccountType] = useState("all");
   const [currency, setCurrency] = useState("all");
@@ -156,8 +158,11 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
                 </div>; }} /></Flex>}
           </Card>
   );
+  const accountFilter = accounts.some((account) => account.id === accountId) ? accountId : "all";
+  const categoryFilter = new Set(categoryIds);
   const filtered = allRecords.filter((record) =>
-    (accountId === "all" || record.accountId === accountId || record.destinationId === accountId)
+    (accountFilter === "all" || record.accountId === accountFilter || record.destinationId === accountFilter)
+    && (categoryFilter.size === 0 || (record.type !== "transfer" && record.type !== "debt" && categoryFilter.has(resolveCategory(financeCategories, record.category).id)))
     && (recordType === "all" || record.type === recordType)
     && (!query || [record.description, categoryName(record), ...recordLabels(financeLabels, record.labels).map((label) => label.name), accountNames.get(record.accountId), accountNames.get(record.destinationId ?? "")].join(" ").toLowerCase().includes(query)),
   ).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id));
@@ -183,7 +188,8 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
   const person = personId ? debtAccounts.find((account) => account.id === personId) ?? null : null;
   const personRecords = person ? allRecords.filter((record) => record.type === "debt" && record.destinationId === person.id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id)) : [];
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 20)));
-  const twoColumns = { display: "grid", gridTemplateColumns: screens.lg === true ? "230px minmax(0, 1fr)" : "minmax(0, 1fr)", gap: 24, alignItems: "start" } as const;
+  const filterLayout = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16, alignItems: "start" } as const;
+  const filterRow = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12, alignItems: "end" } as const;
 
 
   return (
@@ -195,9 +201,9 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
       {financeError && <Alert type="error" title="Could not load your finance data. Reload to try again." style={{ marginBottom: 24 }} />}
       {!financeReady ? <Spin /> : <>
         {view === "debts" && debtAccounts.length > 0 && <DebtProgressCard accounts={debtAccounts} records={allRecords} />}
-        {view === "debts" && (debtAccounts.length === 0 ? <Card style={{ marginBottom: 24 }}><EmptyState title="No one yet" description="Add a person you borrow from or lend to, like Mom or a friend." action={<Button type="primary" icon={<UserAddOutlined />} disabled={financeError} onClick={() => setModal("account")}>Add person</Button>} /></Card> : <div style={twoColumns}>
+        {view === "debts" && (debtAccounts.length === 0 ? <Card style={{ marginBottom: 24 }}><EmptyState title="No one yet" description="Add a person you borrow from or lend to, like Mom or a friend." action={<Button type="primary" icon={<UserAddOutlined />} disabled={financeError} onClick={() => setModal("account")}>Add person</Button>} /></Card> : <div style={filterLayout}>
           <Card data-tour="filters" title="Filters" size="small" style={{ minWidth: 0, boxShadow: token.boxShadowTertiary }}>
-            <Flex vertical gap={12}>
+            <div style={filterRow}>
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Search</Typography.Text>
                 <Input aria-label="Search people" prefix={<SearchOutlined />} placeholder="Search people…" value={search} onChange={(event) => setSearch(event.target.value)} allowClear />
@@ -206,8 +212,8 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Currency</Typography.Text>
                 <Select aria-label="Filter people by currency" value={currency} onChange={setCurrency} style={{ width: "100%" }} options={[{ value: "all", label: "All currencies" }, ...[...new Set(debtAccounts.map((account) => account.currency))].map((value) => ({ value, label: value }))]} />
               </div>
-              <Checkbox checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)}>Show hidden{hiddenCount ? ` (${hiddenCount})` : ""}</Checkbox>
-            </Flex>
+              <Checkbox checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} style={{ paddingBlock: 5 }}>Show hidden{hiddenCount ? ` (${hiddenCount})` : ""}</Checkbox>
+            </div>
           </Card>
           <div style={{ minWidth: 0 }}>
             <Card data-tour="finance-accounts" styles={{ body: { padding: people.length ? 20 : 24 } }} style={{ boxShadow: token.boxShadowTertiary }}>
@@ -233,9 +239,9 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
             />
           </Tip>}
         </Flex>}
-        {view === "accounts" ? <div style={twoColumns}>
+        {view === "accounts" ? <div style={filterLayout}>
           <Card data-tour="filters" title="Filters" size="small" style={{ minWidth: 0, boxShadow: token.boxShadowTertiary }}>
-            <Flex vertical gap={12}>
+            <div style={filterRow}>
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Search</Typography.Text>
                 <Input aria-label="Search accounts" prefix={<SearchOutlined />} placeholder="Search accounts…" value={search} onChange={(event) => setSearch(event.target.value)} allowClear />
@@ -252,7 +258,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Statistics</Typography.Text>
                 <Select aria-label="Filter accounts by statistics" value={statisticsFilter} onChange={setStatisticsFilter} style={{ width: "100%" }} options={[{ value: "all", label: "All statistics settings" }, { value: "included", label: "Included in statistics" }, { value: "excluded", label: "Excluded from statistics" }]} />
               </div>
-            </Flex>
+            </div>
           </Card>
           <div style={{ minWidth: 0 }}>
         {ownAccounts.length === 0 ? <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Add your first account to start tracking your money."><Button type="primary" icon={<PlusOutlined />} onClick={() => setModal("account")}>Create account</Button></Empty></Card> :
@@ -276,22 +282,26 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
 
         {view === "dashboard" && ownAccounts.length > 0 && <FinanceOverview />}
 
-        {view === "records" && <div style={twoColumns}>
+        {view === "records" && <div style={filterLayout}>
           <Card data-tour="filters" title="Filters" size="small" style={{ minWidth: 0, boxShadow: token.boxShadowTertiary }}>
-            <Flex vertical gap={12}>
+            <div style={filterRow}>
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Search</Typography.Text>
                 <Input aria-label="Search records" prefix={<SearchOutlined />} placeholder="Records, categories, labels…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} allowClear />
               </div>
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Account</Typography.Text>
-                <Select aria-label="Filter records by account" value={accountId} onChange={(value) => { setAccountId(value); setPage(1); }} style={{ width: "100%" }} options={[{ value: "all", label: "All accounts" }, ...allAccounts.filter((account) => !isDebtAccount(account)).map((account) => ({ value: account.id, label: accountNames.get(account.id) }))]} />
+                <Select aria-label="Filter records by account" value={accountFilter} onChange={(value) => { setAccountId(value); setPage(1); }} style={{ width: "100%" }} options={[{ value: "all", label: "All accounts", search: "All accounts" }, ...ownAccounts.map((account) => ({ value: account.id, search: `${account.name} ${account.provider ?? ""}`, label: accountOption(account) }))]} showSearch={{ optionFilterProp: "search" }} />
+              </div>
+              <div>
+                <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Category</Typography.Text>
+                <CategoryMultiSelect className="placeholder-as-value" ariaLabel="Filter records by category" placeholder="All categories" value={categoryIds} onChange={(ids) => { setCategoryIds(ids); setPage(1); }} />
               </div>
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Type</Typography.Text>
                 <Select aria-label="Filter records by type" value={recordType} onChange={(value) => { setRecordType(value); setPage(1); }} style={{ width: "100%" }} options={[{ value: "all", label: "All record types" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }, { value: "transfer", label: "Transfers" }, { value: "debt", label: "Debts" }]} />
               </div>
-            </Flex>
+            </div>
           </Card>
           <div style={{ minWidth: 0 }}>
         {!history.ready && !history.error && <Typography.Paragraph type="secondary">Loading older records…</Typography.Paragraph>}

@@ -964,3 +964,37 @@ body {
 .thin-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.3));
 }
+
+.placeholder-as-value:not(.ant-select-open) .ant-select-placeholder {
+  color: inherit !important;
+}
+
+.category-tag-icon {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.category-tag-close {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.category-tag:hover .category-tag-close,
+.category-tag-close:focus-visible {
+  display: inline-flex;
+}
+
+.category-tag:hover .category-tag-icon > :first-child,
+.category-tag-icon:focus-within > :first-child {
+  visibility: hidden;
+}
