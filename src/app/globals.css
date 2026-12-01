@@ -998,3 +998,11 @@ body {
 .category-tag-icon:focus-within > :first-child {
   visibility: hidden;
 }
+
+html[data-install-gate] body > *:not(.install-gate) {
+  display: none !important;
+}
+
+html[data-install-gate] body {
+  overflow: hidden;
+}

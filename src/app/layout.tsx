@@ -6,6 +6,8 @@ import "antd/dist/reset.css";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
 import { AuthGuard } from "@/components/auth-guard";
+import { InstallGate } from "@/components/install-gate";
+import { installGateScript } from "@/lib/install-gate";
 import { NavProgress } from "@/components/nav-progress";
 import { SwRegister } from "@/components/sw-register";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -51,13 +53,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: installGateScript }} />
+      </head>
       <body>
         <SwRegister />
         <AntdRegistry>
           <ThemeProvider>
             <AuthProvider>
               <NavProgress />
+              <InstallGate />
               <AuthGuard>{children}</AuthGuard>
             </AuthProvider>
           </ThemeProvider>
