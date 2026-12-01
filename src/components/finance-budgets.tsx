@@ -22,7 +22,7 @@ import { FinanceEntryRow } from "@/components/finance-entry-row";
 import { LabelMultiSelect, LabelTags } from "@/components/finance-label-select";
 import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-labels";
 import { FinanceRecordModal, accountOption } from "@/components/finance-record-modal";
-import { accountTextColor, averageMonthlySpending, CURRENCIES, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, currencyDigits, isDebtAccount, money, sortAccounts, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
+import { accountTextColor, averageMonthlySpending, CURRENCIES, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, currencyDigits, isDebtAccount, money, sortAccounts, toMinor, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { categoryPath, mainCategory, resolveCategory, type FinanceCategory } from "@/lib/finance-categories";
 import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
 import { mergeById } from "@/lib/merge-records";
@@ -183,7 +183,7 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
   const lostFilters = initial.categoryIds.length + initial.accountIds.length > 0 && existing && categoryIds.length + accountIds.length < initial.categoryIds.length + initial.accountIds.length;
   function save() {
     if (!user) return;
-    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : Math.round(amount) * 10 ** currencyDigits(currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed };
+    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount, currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed };
     const error = budgetValidation(budget, financeAccounts);
     if (error) { message.error(error); return; }
     void saveFinanceBudget(user.uid, budget, financeAccounts).catch((reason: unknown) => message.error(reason instanceof Error ? reason.message : "Could not save the budget."));
@@ -195,7 +195,7 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       {lostFilters && <Alert type="warning" showIcon title="Some categories or accounts in this budget were deleted and have been removed." style={{ marginBottom: 16 }} />}
       <Form.Item label="Name" required><Input aria-label="Budget name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus prefix={<CategoryBadge category={{ color, icon }} />} /></Form.Item>
       <Form.Item label="Period" required><Segmented block value={period} onChange={(value) => setPeriod(value as BudgetPeriod)} options={BUDGET_PERIODS.map((value) => ({ value, label: BUDGET_PERIOD_LABELS[value] }))} /></Form.Item>
-      <Form.Item label="Amount" required><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={0} style={{ width: "100%" }} suffix={currency} /></Form.Item>
+      <Form.Item label="Amount" required><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={currencyDigits(currency)} style={{ width: "100%" }} suffix={currency} /></Form.Item>
       <Form.Item label="Categories" extra="Leave empty to count every category. Picking a main category includes its subcategories."><CategoryMultiSelect ariaLabel="Budget categories" value={categoryIds} onChange={setCategoryIds} placeholder="All categories" /></Form.Item>
       <Form.Item label="Accounts" extra={accountIds.length ? "Only these accounts count." : "Leave empty to count every account included in statistics."}>
         <Select mode="multiple" aria-label="Budget accounts" value={accountIds} onChange={setAccountIds} placeholder="All accounts" allowClear optionFilterProp="search" options={ownAccounts.filter((account) => !pickedCurrency || account.currency === pickedCurrency).map((account) => ({ value: account.id, search: account.name, label: accountOption(account) }))} />
