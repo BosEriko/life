@@ -7,6 +7,7 @@ import { useHealthData } from "@/components/health-data-provider";
 import { accountTextColor, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, EMERGENCY_FUND_MONTHS, emergencyFund, money, type EmergencyFund } from "@/lib/finance";
 import { setEmergencyFundAverageMonths, setEmergencyFundMonths } from "@/models/users/finance";
 import { Tip } from "@/components/tip";
+import { MeterBar } from "@/components/meter-bar";
 import { todayKey } from "@/models/users/dailies";
 
 
@@ -98,10 +99,7 @@ function GoalMeter({ months, goal, whose }: { months: number; goal: number; whos
   const progress = Math.min(1, months / goal);
   return (
     <div role="meter" aria-label={`Progress toward ${whose} ${monthsText(goal)} emergency fund goal`} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal, Math.round(months * 10) / 10)} style={{ minWidth: 0 }}>
-      <div style={{ position: "relative", height: 8, borderRadius: 999, background: "rgba(0, 0, 0, 0.22)" }}>
-        <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 999, background: "currentColor" }} />
-        <span aria-hidden style={{ position: "absolute", left: "50%", top: -3, bottom: -3, width: 2, marginLeft: -1, borderRadius: 1, background: "currentColor", opacity: 0.6 }} />
-      </div>
+      <MeterBar solid fills={[{ ratio: progress }]} marks={[{ at: 0.5 }]} />
       <Flex justify="space-between" aria-hidden style={{ fontSize: 12, opacity: 0.9, marginTop: 6 }}>
         <span>0</span>
         <span>{monthsText(goal / 2)}</span>

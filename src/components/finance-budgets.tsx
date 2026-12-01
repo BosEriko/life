@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/empty-state";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { SortableList } from "@/components/sortable-list";
 import { Tip } from "@/components/tip";
+import { MeterBar, type MeterMark } from "@/components/meter-bar";
 import { useIsDark } from "@/components/theme-provider";
 import { CategoryBadge, CategoryGlyph } from "@/components/finance-category-icon";
 import { CategoryMultiSelect } from "@/components/finance-category-select";
@@ -83,15 +84,11 @@ function PaceText({ budget, progress, frozen = false }: { budget: FinanceBudget;
   return <>{money(progress.dailyAllowanceMinor, budget.currency)}/day · {progress.daysLeft} {progress.daysLeft === 1 ? "day" : "days"} left</>;
 }
 
-function ProgressBar({ ratio, expected, recovery, color, height = 10, solid = false }: { ratio: number; expected?: number; recovery?: { at: number; title: string }; color?: string; height?: number; solid?: boolean }) {
-  const { token } = theme.useToken();
-  return (
-    <div aria-hidden style={{ position: "relative", height, borderRadius: height / 2, background: solid ? "rgba(0, 0, 0, 0.22)" : token.colorFillSecondary }}>
-      <div style={{ width: `${Math.min(100, Math.max(ratio > 0 ? 2 : 0, ratio * 100))}%`, height: "100%", borderRadius: height / 2, background: solid ? "currentColor" : color }} />
-      {expected !== undefined && <div title="Where you should be today" style={{ position: "absolute", top: -3, bottom: -3, left: `calc(${Math.min(100, expected * 100)}% - 1px)`, width: 2, borderRadius: 1, background: solid ? "currentColor" : token.colorText, opacity: solid ? 0.6 : 1 }} />}
-      {recovery && <Tip title={recovery.title}><div style={{ position: "absolute", top: -6, bottom: -6, left: `calc(${Math.min(100, recovery.at * 100)}% - 2px)`, width: 4, borderRadius: 2, background: solid ? "currentColor" : token.colorText, boxShadow: "0 0 0 2px rgba(0, 0, 0, 0.35)", cursor: "help" }} /></Tip>}
-    </div>
-  );
+function ProgressBar({ ratio, expected, recovery, color, solid = false }: { ratio: number; expected?: number; recovery?: { at: number; title: string }; color?: string; solid?: boolean }) {
+  const marks: MeterMark[] = [];
+  if (expected !== undefined) marks.push({ at: expected, title: "Where you should be today" });
+  if (recovery) marks.push({ at: recovery.at, kind: "target", tip: recovery.title });
+  return <MeterBar aria-hidden solid={solid} color={color} fills={[{ ratio: ratio > 0 ? Math.max(0.02, ratio) : 0 }]} marks={marks} />;
 }
 
 function recoveryMarker(progress: ReturnType<typeof budgetProgress>) {
@@ -135,17 +132,13 @@ function AverageBar({ spent, outside, monthTotal, currency, budget, average, exp
       ? `Almost at an average month: ${money(monthTotal, currency)} of ${money(average, currency)} spent.`
       : null;
   const scale = Math.max(spent + outside, budget, average, 1);
-  const at = (value: number) => `${Math.min(100, (value / scale) * 100)}%`;
+  const at = (value: number) => value / scale;
   const legend = (swatch: React.ReactNode, label: string) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{swatch}{label}</span>;
   return (
     <div>
-      <div aria-hidden style={{ position: "relative", height: 10, borderRadius: 999, background: "rgba(0, 0, 0, 0.22)" }}>
-        <div style={{ position: "absolute", insetBlock: 0, left: 0, width: at(average), borderRadius: 999, background: "currentColor", opacity: 0.28 }} />
-        {outside > 0 && <div style={{ position: "absolute", insetBlock: 0, left: 0, width: at(spent + outside), borderRadius: 999, background: OUTSIDE_FILL }} />}
-        <div style={{ position: "absolute", insetBlock: 0, left: 0, width: at(spent), minWidth: spent > 0 ? 4 : 0, borderRadius: 999, background: "currentColor" }} />
-        {expected !== undefined && <span title="Where you should be today" style={{ position: "absolute", top: -3, bottom: -3, left: `calc(${at(expected)} - 1px)`, width: 2, borderRadius: 1, background: "currentColor", opacity: 0.6 }} />}
-        <span title="Budget for this month" style={{ position: "absolute", top: -6, bottom: -6, left: `calc(${at(budget)} - 2px)`, width: 4, borderRadius: 2, background: "currentColor", boxShadow: "0 0 0 2px rgba(0, 0, 0, 0.35)" }} />
-      </div>
+      <MeterBar aria-hidden solid
+        fills={[{ ratio: at(average), opacity: 0.28 }, ...(outside > 0 ? [{ ratio: at(spent + outside), background: OUTSIDE_FILL }] : []), { ratio: at(spent), minWidth: 4 }]}
+        marks={[...(expected !== undefined ? [{ at: at(expected), title: "Where you should be today" }] : []), { at: at(budget), kind: "target" as const, title: "Budget for this month" }]} />
       <Flex aria-hidden gap={14} wrap style={{ fontSize: 12, opacity: 0.9, marginTop: 10 }}>
         {legend(<span style={{ width: 12, height: 8, borderRadius: 999, background: "currentColor" }} />, "In budgets")}
         {legend(<span style={{ width: 12, height: 8, borderRadius: 999, background: OUTSIDE_FILL }} />, "Outside budgets")}
@@ -616,7 +609,7 @@ export function FinanceBudgets() {
             <div style={{ marginTop: 18 }}>
               {spendingView
                 ? <AverageBar spent={totalSpent} outside={outsideSpent} monthTotal={monthTotal} currency={totalCurrency} budget={totalAmount} average={totalAverage.average} expected={totalProgress.paced ? totalProgress.expectedMinor : undefined} />
-                : <ProgressBar ratio={totalProgress.ratio} expected={totalProgress.paced ? totalProgress.elapsed / totalProgress.total : undefined} height={8} solid />}
+                : <ProgressBar ratio={totalProgress.ratio} expected={totalProgress.paced ? totalProgress.elapsed / totalProgress.total : undefined} solid />}
             </div>
             <Flex justify="space-between" align="start" gap={8} wrap style={{ marginTop: 10 }}>
               <PaceLine budget={totalBudget} progress={totalProgress} solid />

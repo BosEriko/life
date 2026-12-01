@@ -14,6 +14,7 @@ import { currencyDigits, money } from "@/lib/finance";
 import { mergeById } from "@/lib/merge-records";
 import { todayKey } from "@/models/users/dailies";
 import { CategoryBadge } from "@/components/finance-category-icon";
+import { MeterBar } from "@/components/meter-bar";
 import { categoryPath, mainCategory, resolveCategory } from "@/lib/finance-categories";
 
 const chartLoading = () => <Flex justify="center" style={{ padding: 40 }}><Spin /></Flex>;
@@ -163,9 +164,7 @@ export function FinanceOverview() {
                     <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{account?.name ?? "Unknown account"}</span>
                     <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{money(amount, currency)}</span>
                   </Flex>
-                  <div aria-hidden style={{ height: 8, borderRadius: 4, background: token.colorFillSecondary, overflow: "hidden" }}>
-                    <div style={{ width: `${Math.max(2, (amount / topAccount) * 100)}%`, height: "100%", borderRadius: 4, background: account?.color ?? expenseColor }} />
-                  </div>
+                  <MeterBar aria-hidden color={account?.color ?? expenseColor} fills={[{ ratio: Math.max(0.02, amount / topAccount) }]} />
                 </div>
               );
             })}
@@ -190,9 +189,7 @@ export function FinanceOverview() {
           <div>
             <div style={{ fontSize: 30, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{savingsRate === null ? "—" : `${savingsRate}%`}</div>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>{savingsRate === null ? "No income in this range" : savingsRate < 0 ? "Spent more than earned" : "of income kept"}</Typography.Text>
-            <div aria-hidden style={{ height: 10, borderRadius: 5, background: token.colorFillSecondary, overflow: "hidden", margin: "14px 0 16px" }}>
-              <div style={{ width: `${Math.min(100, Math.max(0, savingsRate ?? 0))}%`, height: "100%", borderRadius: 5, background: incomeColor }} />
-            </div>
+            <MeterBar aria-hidden color={incomeColor} style={{ margin: "14px 0 16px" }} fills={[{ ratio: (savingsRate ?? 0) / 100 }]} />
             <Flex vertical gap={6} style={{ fontSize: 13 }}>
               <Flex justify="space-between"><span>Income</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(income, currency)}</span></Flex>
               <Flex justify="space-between"><span>Expenses</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(expense, currency)}</span></Flex>
