@@ -4,7 +4,7 @@ export type NavId = (typeof NAV_IDS)[number];
 
 export const SUBMENU_IDS = {
   journal: ["notes", "tasks", "todo", "board"],
-  finance: ["dashboard", "accounts", "records", "debts", "budgets"],
+  finance: ["dashboard", "accounts", "records", "budgets", "debts"],
   records: ["database", "summary"],
 } as const;
 

@@ -4,7 +4,7 @@ export const BUDGET_PERIODS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
 export const BUDGET_PERIOD_LABELS: Record<BudgetPeriod, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 
-export type FinanceBudget = { id: string; name: string; color: string; icon: string; amountMinor: number; currency: string; period: BudgetPeriod; categoryIds: string[]; accountIds: string[]; labels: string[]; fixed: boolean; order: number };
+export type FinanceBudget = { id: string; name: string; color: string; icon: string; amountMinor: number; currency: string; period: BudgetPeriod; categoryIds: string[]; accountIds: string[]; labels: string[]; fixed: boolean; freezable?: boolean; order: number };
 
 export type BudgetScope = { categoryIdsOf: (category: string) => string[]; defaultAccountIds: Set<string> };
 
@@ -35,6 +35,14 @@ export function budgetPeriodBounds(period: BudgetPeriod, today: string, offset =
   }
   const year = date.getUTCFullYear() + offset;
   return { start: `${year}-01-01`, end: `${year}-12-31` };
+}
+
+export function isFrozen(budget: Pick<FinanceBudget, "freezable">, jobLossMode: boolean) {
+  return jobLossMode && budget.freezable === true;
+}
+
+export function effectiveBudget<T extends Pick<FinanceBudget, "freezable" | "amountMinor">>(budget: T, jobLossMode: boolean): T {
+  return isFrozen(budget, jobLossMode) ? { ...budget, amountMinor: 0 } : budget;
 }
 
 export function budgetMatches(budget: FinanceBudget, record: Pick<FinanceRecord, "type" | "currency" | "accountId" | "category" | "labels">, scope: BudgetScope) {
@@ -76,7 +84,8 @@ export function budgetProgress(budget: Pick<FinanceBudget, "amountMinor" | "peri
     paced,
     early: paced && elapsed / total < 0.15,
     status,
-    ratio: budget.amountMinor > 0 ? spentMinor / budget.amountMinor : 0,
+    recoveryDays: status === "at-risk" ? Math.max(1, Math.ceil((spentMinor * total) / budget.amountMinor - elapsed)) : 0,
+    ratio: budget.amountMinor > 0 ? spentMinor / budget.amountMinor : spentMinor > 0 ? 1 : 0,
   };
 }
 

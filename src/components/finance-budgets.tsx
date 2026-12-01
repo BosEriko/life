@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { Alert, App, Button, Card, ColorPicker, Dropdown, Empty, Flex, Form, Grid, InputNumber, Input, Segmented, Select, Space, Spin, Switch, Tag, Typography, theme } from "antd";
 import { AppstoreOutlined, CheckCircleOutlined, DownOutlined, InboxOutlined, EditOutlined, EyeFilled, EyeOutlined, FieldTimeOutlined, InfoCircleOutlined, LineChartOutlined, ShoppingOutlined, WalletOutlined, ExclamationCircleOutlined, FundOutlined, HolderOutlined, UnorderedListOutlined, LeftOutlined, LockOutlined, PlusOutlined, RightOutlined, TransactionOutlined, UnlockOutlined, WarningOutlined, CloseOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faSnowflake } from "@fortawesome/free-solid-svg-icons";
 import { AppModal } from "@/components/app-modal";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
@@ -24,9 +26,9 @@ import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-lab
 import { FinanceRecordModal, accountOption } from "@/components/finance-record-modal";
 import { accountTextColor, averageMonthlySpending, CURRENCIES, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, currencyDigits, isDebtAccount, money, sortAccounts, toMinor, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { categoryPath, mainCategory, resolveCategory, type FinanceCategory } from "@/lib/finance-categories";
-import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
+import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, effectiveBudget, isFrozen, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
 import { mergeById } from "@/lib/merge-records";
-import { deleteFinanceBudget, deleteFinanceRecord, reorderFinanceBudgets, saveFinanceBudget, setEmergencyFundAverageMonths, setFinanceBudgetsLocked } from "@/models/users/finance";
+import { deleteFinanceBudget, deleteFinanceRecord, reorderFinanceBudgets, saveFinanceBudget, setEmergencyFundAverageMonths, setFinanceBudgetsLocked, setFinanceJobLossMode } from "@/models/users/finance";
 import { todayKey } from "@/models/users/dailies";
 
 const BudgetPaceChart = dynamic(() => import("@/components/finance-overview-charts").then((mod) => mod.BudgetPaceChart), { ssr: false, loading: () => <Flex justify="center" style={{ padding: 40 }}><Spin /></Flex> });
@@ -73,21 +75,29 @@ function defaultCurrencyOf(accounts: FinanceAccount[]) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "PHP";
 }
 
-function PaceText({ budget, progress }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress> }) {
+function PaceText({ budget, progress, frozen = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; frozen?: boolean }) {
+  if (frozen && progress.leftMinor >= 0) return <>Frozen · no spending planned</>;
   if (progress.leftMinor < 0) return <>Over by {money(-progress.leftMinor, budget.currency)}</>;
   if (progress.leftMinor === 0) return <>No budget left</>;
   if (budget.period === "daily") return <>{money(progress.leftMinor, budget.currency)} left today</>;
   return <>{money(progress.dailyAllowanceMinor, budget.currency)}/day · {progress.daysLeft} {progress.daysLeft === 1 ? "day" : "days"} left</>;
 }
 
-function ProgressBar({ ratio, expected, color, height = 10, solid = false }: { ratio: number; expected?: number; color?: string; height?: number; solid?: boolean }) {
+function ProgressBar({ ratio, expected, recovery, color, height = 10, solid = false }: { ratio: number; expected?: number; recovery?: { at: number; title: string }; color?: string; height?: number; solid?: boolean }) {
   const { token } = theme.useToken();
   return (
     <div aria-hidden style={{ position: "relative", height, borderRadius: height / 2, background: solid ? "rgba(0, 0, 0, 0.22)" : token.colorFillSecondary }}>
       <div style={{ width: `${Math.min(100, Math.max(ratio > 0 ? 2 : 0, ratio * 100))}%`, height: "100%", borderRadius: height / 2, background: solid ? "currentColor" : color }} />
       {expected !== undefined && <div title="Where you should be today" style={{ position: "absolute", top: -3, bottom: -3, left: `calc(${Math.min(100, expected * 100)}% - 1px)`, width: 2, borderRadius: 1, background: solid ? "currentColor" : token.colorText, opacity: solid ? 0.6 : 1 }} />}
+      {recovery && <Tip title={recovery.title}><div style={{ position: "absolute", top: -6, bottom: -6, left: `calc(${Math.min(100, recovery.at * 100)}% - 2px)`, width: 4, borderRadius: 2, background: solid ? "currentColor" : token.colorText, boxShadow: "0 0 0 2px rgba(0, 0, 0, 0.35)", cursor: "help" }} /></Tip>}
     </div>
   );
+}
+
+function recoveryMarker(progress: ReturnType<typeof budgetProgress>) {
+  if (progress.recoveryDays <= 0 || progress.elapsed + progress.recoveryDays >= progress.total) return undefined;
+  const date = dayjs(todayKey()).add(progress.recoveryDays + 1, "day").format("MMM D");
+  return { at: (progress.elapsed + progress.recoveryDays) / progress.total, title: `Spend again on ${date}. You're spending ahead of pace, so if you spend nothing until then, you'll be back on track.` };
 }
 
 const PILL_TINTS: Partial<Record<BudgetStatus, string>> = { over: "rgba(255, 77, 79, 0.5)", "at-risk": "rgba(250, 173, 20, 0.5)" };
@@ -158,10 +168,31 @@ function StatusPill({ status }: { status: BudgetStatus }) {
   );
 }
 
-function PaceLine({ budget, progress, compact = false, solid = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; compact?: boolean; solid?: boolean }) {
+function SnowflakeIcon() {
+  return <span role="img" aria-hidden className="anticon"><FontAwesomeIcon icon={faSnowflake} /></span>;
+}
+
+function FrozenPill({ armed = false }: { armed?: boolean }) {
+  const pill = (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "1px 10px", borderRadius: 999, background: "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", cursor: armed ? "help" : undefined }}>
+      <SnowflakeIcon />
+      {armed ? "Freezable" : "Frozen"}
+    </span>
+  );
+  return armed ? <Tip title="Freezes when job loss mode is on">{pill}</Tip> : pill;
+}
+
+function BudgetPills({ status, frozen, freezable }: { status: BudgetStatus; frozen: boolean; freezable: boolean }) {
+  if (frozen) return <Flex gap={6} wrap>{status === "over" && <StatusPill status={status} />}<FrozenPill /></Flex>;
+  if (freezable) return <Flex gap={6} wrap><StatusPill status={status} /><FrozenPill armed /></Flex>;
+  return <StatusPill status={status} />;
+}
+
+function PaceLine({ budget, progress, compact = false, solid = false, frozen = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; compact?: boolean; solid?: boolean; frozen?: boolean }) {
   const fontSize = compact ? 12 : 13;
   const muted = solid ? { color: "inherit" } : {};
   const type = solid ? undefined : "secondary" as const;
+  if (frozen && progress.leftMinor >= 0) return <Typography.Text type={type} style={{ fontSize, ...muted }}>Frozen · no spending planned</Typography.Text>;
   if (progress.past) return <Typography.Text type={type} style={{ fontSize, ...muted }}>{progress.leftMinor >= 0 ? `Finished ${money(progress.leftMinor, budget.currency)} under` : `Went ${money(-progress.leftMinor, budget.currency)} over`}</Typography.Text>;
   if (progress.leftMinor < 0) return <Typography.Text type={solid ? undefined : "danger"} strong={solid} style={{ fontSize, ...(solid ? { color: "inherit" } : {}) }}>Over by {money(-progress.leftMinor, budget.currency)}</Typography.Text>;
   if (progress.leftMinor === 0) return <Typography.Text type={type} style={{ fontSize, ...muted }}>No budget left</Typography.Text>;
@@ -190,12 +221,13 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
   const [labels, setLabels] = useState(initial.labels);
   const [currencyChoice, setCurrencyChoice] = useState(initial.currency);
   const [fixed, setFixed] = useState(initial.fixed);
+  const [freezable, setFreezable] = useState(initial.freezable === true);
   const pickedCurrency = ownAccounts.find((account) => account.id === accountIds[0])?.currency;
   const currency = pickedCurrency ?? currencyChoice;
   const lostFilters = initial.categoryIds.length + initial.accountIds.length > 0 && existing && categoryIds.length + accountIds.length < initial.categoryIds.length + initial.accountIds.length;
   function save() {
     if (!user) return;
-    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount, currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed };
+    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount, currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed, freezable };
     const error = budgetValidation(budget, financeAccounts);
     if (error) { message.error(error); return; }
     void saveFinanceBudget(user.uid, budget, financeAccounts).catch((reason: unknown) => message.error(reason instanceof Error ? reason.message : "Could not save the budget."));
@@ -215,17 +247,20 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       <Form.Item label="Labels" extra="Leave empty to ignore labels. Records with any of these labels count."><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
       <Form.Item label="Currency" required extra={pickedCurrency ? "Set by the accounts you picked." : undefined}><Select aria-label="Budget currency" showSearch value={currency} disabled={!!pickedCurrency} onChange={setCurrencyChoice} options={CURRENCIES.map((value) => ({ value, label: value }))} /></Form.Item>
       {period !== "daily" && <Form.Item label="Fixed expense" extra="For one payment per period, like rent. Skips pace tracking."><Switch aria-label="Fixed expense" checked={fixed} onChange={setFixed} /></Form.Item>}
+      <Form.Item label="Freeze in job loss mode" extra="For things you'd cut if you lost your income, like travel or dining out. While job loss mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in job loss mode" checked={freezable} onChange={setFreezable} /></Form.Item>
       <Form.Item label="Color" required><ColorPicker aria-label="Budget color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /></Form.Item>
       <Form.Item label="Icon" required style={{ marginBottom: 0 }}><FinanceIconPicker value={icon} color={color} onChange={setIcon} /></Form.Item>
     </Form>
   </AppModal>;
 }
 
-function BudgetRecordsModal({ budget, date, onClose }: { budget: FinanceBudget; date: string; onClose: () => void }) {
+function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceBudget; date: string; onClose: () => void }) {
   const { token } = theme.useToken();
   const isDark = useIsDark();
   const statusColor = useStatusColor();
-  const { financeRecords, cutoff } = useHealthData();
+  const { financeRecords, financeJobLossMode, cutoff } = useHealthData();
+  const frozen = isFrozen(saved, financeJobLossMode);
+  const budget = effectiveBudget(saved, financeJobLossMode);
   const scope = useBudgetScope();
   const [offset, setOffset] = useState(0);
   const today = todayKey();
@@ -262,12 +297,15 @@ function BudgetRecordsModal({ budget, date, onClose }: { budget: FinanceBudget; 
         <Button type="text" icon={<RightOutlined />} aria-label="Next period" disabled={end >= today} onClick={() => setOffset(offset + 1)} />
       </Flex>
       <Flex align="baseline" justify="space-between" gap={8} wrap style={{ marginBottom: 8 }}>
-        <Typography.Text style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(spent, budget.currency)} <Typography.Text type="secondary" style={{ fontSize: 14, fontWeight: 400 }}>of {money(budget.amountMinor, budget.currency)}</Typography.Text></Typography.Text>
-        <Tag className="status-tag" color={statusColor(progress.status)} icon={progress.status === "over" ? <WarningOutlined /> : progress.status === "at-risk" ? <ExclamationCircleOutlined /> : <CheckCircleOutlined />} style={{ marginInlineEnd: 0 }}>{STATUS_LABELS[progress.status]}</Tag>
+        <Typography.Text style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(spent, budget.currency)} <Typography.Text type="secondary" style={{ fontSize: 14, fontWeight: 400 }}>of {frozen ? <><s>{money(saved.amountMinor, budget.currency)}</s> {money(0, budget.currency)}</> : money(budget.amountMinor, budget.currency)}</Typography.Text></Typography.Text>
+        <Flex gap={6} wrap>
+          {(!frozen || progress.status === "over") && <Tag className="status-tag" color={statusColor(progress.status)} icon={progress.status === "over" ? <WarningOutlined /> : progress.status === "at-risk" ? <ExclamationCircleOutlined /> : <CheckCircleOutlined />} style={{ marginInlineEnd: 0 }}>{STATUS_LABELS[progress.status]}</Tag>}
+          {frozen && <Tag className="status-tag" icon={<SnowflakeIcon />} style={{ marginInlineEnd: 0 }}>Frozen</Tag>}
+        </Flex>
       </Flex>
       <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} color={budget.color} />
       <Flex justify="space-between" align="start" gap={8} wrap style={{ marginTop: 10, marginBottom: 16 }}>
-        <PaceLine budget={budget} progress={progress} />
+        <PaceLine budget={budget} progress={progress} frozen={frozen} />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{records.length} {records.length === 1 ? "record" : "records"}{needHistory && !history.ready && !history.error ? " · loading older records…" : ""}</Typography.Text>
       </Flex>
       {chart.length > 0 && records.length > 0 && <div style={{ marginBottom: 16 }}><BudgetPaceChart data={chart} currency={budget.currency} colors={[budget.color, token.colorTextTertiary, statusColor(progress.status)]} isDark={isDark} /></div>}
@@ -371,7 +409,7 @@ export function FinanceBudgets() {
   const { token } = theme.useToken();
   const screens = Grid.useBreakpoint();
   const statusColor = useStatusColor();
-  const { financeAccounts, financeRecords, financeCategories, financeBudgets, financeBudgetsLocked: locked, financeEmergencyFundAverageMonths: averageMonths, financeLabels, financeReady, financeError, cutoff } = useHealthData();
+  const { financeAccounts, financeRecords, financeCategories, financeBudgets, financeBudgetsLocked: locked, financeJobLossMode: jobLossMode, financeEmergencyFundAverageMonths: averageMonths, financeLabels, financeReady, financeError, cutoff } = useHealthData();
   const scope = useBudgetScope();
   const [editing, setEditing] = useState<FinanceBudget | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -408,12 +446,17 @@ export function FinanceBudgets() {
   const progressOf = (budget: FinanceBudget) => {
     const { start, end } = budgetPeriodBounds(budget.period, viewDate);
     const spent = budgetRecords(budget, viewRecords, start, end, scope).reduce((sum, record) => sum + record.amountMinor, 0);
-    return { spent, start, end, progress: budgetProgress(budget, spent, start, end, today, 10 ** currencyDigits(budget.currency)) };
+    return { spent, start, end, frozen: isFrozen(budget, jobLossMode), progress: budgetProgress(effectiveBudget(budget, jobLossMode), spent, start, end, today, 10 ** currencyDigits(budget.currency)) };
+  };
+  const freezableCount = budgets.filter((budget) => budget.freezable === true).length;
+  const toggleJobLossMode = (on: boolean) => {
+    if (!user) return;
+    void setFinanceJobLossMode(user.uid, on).catch(() => message.error("Could not update job loss mode."));
   };
   const states = new Map(budgets.map((budget) => [budget.id, progressOf(budget)]));
   const totalCurrency = totalBudgets[0]?.currency ?? defaultCurrencyOf(ownAccounts);
   const totalBounds = budgetPeriodBounds(totalPeriod, viewDate);
-  const totalAmount = totalBudgets.reduce((sum, budget) => sum + budget.amountMinor, 0);
+  const totalAmount = totalBudgets.reduce((sum, budget) => sum + effectiveBudget(budget, jobLossMode).amountMinor, 0);
   const totalSpent = totalBudgets.reduce((sum, budget) => sum + (states.get(budget.id)?.spent ?? 0), 0);
   const totalProgress = budgetProgress({ amountMinor: totalAmount, period: totalPeriod, fixed: totalBudgets.every((budget) => budget.fixed) }, totalSpent, totalBounds.start, totalBounds.end, today, 10 ** currencyDigits(totalCurrency));
   const totalBudget = { ...(totalBudgets[0] ?? {}), amountMinor: totalAmount, currency: totalCurrency, period: totalPeriod } as FinanceBudget;
@@ -456,6 +499,7 @@ export function FinanceBudgets() {
   );
 
   const muted = { color: "inherit" };
+  const limitOf = (budget: FinanceBudget) => states.get(budget.id)?.frozen ? <><s>{money(budget.amountMinor, budget.currency)}</s> {money(0, budget.currency)}</> : money(budget.amountMinor, budget.currency);
   const surface = (budget: FinanceBudget): CSSProperties => {
     const fill = surfaceColor(budget.color);
     return { position: "relative", overflow: "hidden", background: fill, borderColor: fill, color: accountTextColor(fill), cursor: "pointer" };
@@ -472,17 +516,17 @@ export function FinanceBudgets() {
             <div style={{ minWidth: 0 }}>
               <Flex align="center" gap={8} wrap>
                 <Typography.Text strong style={{ color: "inherit", overflowWrap: "anywhere" }}>{budget.name}</Typography.Text>
-                <StatusPill status={progress.status} />
+                <BudgetPills status={progress.status} frozen={state.frozen} freezable={budget.freezable === true} />
               </Flex>
-              <Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · <PaceText budget={budget} progress={progress} /></Typography.Text>
+              <Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · <PaceText budget={budget} progress={progress} frozen={state.frozen} /></Typography.Text>
             </div>
           </Flex>
           <Flex align="center" gap={8} style={{ marginLeft: "auto" }}>
-            <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}><strong>{money(state.spent, budget.currency)}</strong> <span style={{ fontSize: 12, }}>/ {money(budget.amountMinor, budget.currency)}</span></span>
+            <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}><strong>{money(state.spent, budget.currency)}</strong> <span style={{ fontSize: 12, }}>/ {limitOf(budget)}</span></span>
             {actions(budget)}
           </Flex>
         </Flex>
-        <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} height={6} solid />
+        <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} recovery={recoveryMarker(progress)} solid />
       </Flex>
     );
   };
@@ -504,12 +548,12 @@ export function FinanceBudgets() {
             {actions(budget)}
           </Flex>
           <Flex align="baseline" justify="space-between" gap={8} wrap>
-            <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, budget.currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {money(budget.amountMinor, budget.currency)}</span></span>
-            <StatusPill status={progress.status} />
+            <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, budget.currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {limitOf(budget)}</span></span>
+            <BudgetPills status={progress.status} frozen={state.frozen} freezable={budget.freezable === true} />
           </Flex>
-          <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} solid />
+          <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} recovery={recoveryMarker(progress)} solid />
           <Flex justify="space-between" align="start" gap={8} wrap>
-            <PaceLine budget={budget} progress={progress} compact solid />
+            <PaceLine budget={budget} progress={progress} compact solid frozen={state.frozen} />
             {budget.period !== "daily" && <Typography.Text style={{ fontSize: 12, ...muted }}>{progress.daysLeft} {progress.daysLeft === 1 ? "day" : "days"} left</Typography.Text>}
           </Flex>
         </Flex>
@@ -532,6 +576,7 @@ export function FinanceBudgets() {
       </>} />
       {financeError && <Alert type="error" title="Could not load your finance data. Reload to try again." style={{ marginBottom: 24 }} />}
       {!financeReady ? <Spin /> : <>
+        {jobLossMode && <Alert type="warning" showIcon icon={<SnowflakeIcon />} title={`Job loss mode is on. ${freezableCount === 0 ? "No budgets are marked to freeze." : `${freezableCount} ${freezableCount === 1 ? "budget is" : "budgets are"} frozen at zero, so any spending in ${freezableCount === 1 ? "it" : "them"} shows as over budget.`}`} action={<Button size="small" disabled={disabled} onClick={() => toggleJobLossMode(false)}>Turn off</Button>} style={{ marginBottom: 16 }} />}
         {budgets.length > 0 && <Card size="small" role="status" style={{ marginBottom: 20, position: "relative", overflow: "hidden", background: TOTAL_COLORS[totalProgress.status], borderColor: TOTAL_COLORS[totalProgress.status], color: accountTextColor(TOTAL_COLORS[totalProgress.status]), boxShadow: token.boxShadowTertiary }} styles={{ body: { padding: 20 } }}>
           <FundOutlined aria-hidden style={{ position: "absolute", right: -10, bottom: -13, fontSize: 96, opacity: 0.14, pointerEvents: "none" }} />
           <div style={{ position: "relative" }}>
@@ -602,6 +647,9 @@ export function FinanceBudgets() {
                 style={{ marginInlineEnd: 0, cursor: "pointer", border: `1px solid ${token.colorTextTertiary}` }}>Clear</Tag>}
             </Flex>
             <Flex align="center" gap={8}>
+            <Tip title={freezableCount === 0 ? "Edit a budget and turn on \"Freeze in job loss mode\" to use this" : jobLossMode ? "Turn off to restore your frozen budgets" : `Freeze ${freezableCount} non-essential ${freezableCount === 1 ? "budget" : "budgets"} if you lose your income`}>
+              <Button size="small" danger={jobLossMode} type={jobLossMode ? "primary" : "default"} icon={<SnowflakeIcon />} aria-pressed={jobLossMode} disabled={disabled || (freezableCount === 0 && !jobLossMode)} onClick={() => toggleJobLossMode(!jobLossMode)}>Job loss mode</Button>
+            </Tip>
             <Segmented size="small" aria-label="Budget view" value={view} onChange={(value) => { setView(value as "cards" | "list"); saveView(value as "cards" | "list"); }} options={[{ value: "cards", icon: <AppstoreOutlined />, title: "Cards" }, { value: "list", icon: <UnorderedListOutlined />, title: "List" }]} />
             {budgets.length > 1 && <Tip title={locked ? "Unlock to reorder budgets" : "Lock budget order"}>
               <Button type="text" size="small" aria-label={locked ? "Unlock budget order" : "Lock budget order"} aria-pressed={locked} icon={locked ? <LockOutlined /> : <UnlockOutlined />} disabled={disabled}
