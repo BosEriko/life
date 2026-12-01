@@ -172,7 +172,7 @@ function FrozenPill({ armed = false }: { armed?: boolean }) {
       {armed ? "Freezable" : "Frozen"}
     </span>
   );
-  return armed ? <Tip title="Freezes when job loss mode is on">{pill}</Tip> : pill;
+  return armed ? <Tip title="Freezes when Jobless Mode is on">{pill}</Tip> : pill;
 }
 
 function BudgetPills({ status, frozen, freezable }: { status: BudgetStatus; frozen: boolean; freezable: boolean }) {
@@ -240,7 +240,7 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       <Form.Item label="Labels" extra="Leave empty to ignore labels. Records with any of these labels count."><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
       <Form.Item label="Currency" required extra={pickedCurrency ? "Set by the accounts you picked." : undefined}><Select aria-label="Budget currency" showSearch value={currency} disabled={!!pickedCurrency} onChange={setCurrencyChoice} options={CURRENCIES.map((value) => ({ value, label: value }))} /></Form.Item>
       {period !== "daily" && <Form.Item label="Fixed expense" extra="For one payment per period, like rent. Skips pace tracking."><Switch aria-label="Fixed expense" checked={fixed} onChange={setFixed} /></Form.Item>}
-      <Form.Item label="Freeze in job loss mode" extra="For things you'd cut if you lost your income, like travel or dining out. While job loss mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in job loss mode" checked={freezable} onChange={setFreezable} /></Form.Item>
+      <Form.Item label="Freeze in Jobless Mode" extra="For things you'd cut if you lost your income, like travel or dining out. While Jobless Mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in Jobless Mode" checked={freezable} onChange={setFreezable} /></Form.Item>
       <Form.Item label="Color" required><ColorPicker aria-label="Budget color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /></Form.Item>
       <Form.Item label="Icon" required style={{ marginBottom: 0 }}><FinanceIconPicker value={icon} color={color} onChange={setIcon} /></Form.Item>
     </Form>
@@ -444,7 +444,7 @@ export function FinanceBudgets() {
   const freezableCount = budgets.filter((budget) => budget.freezable === true).length;
   const toggleJobLossMode = (on: boolean) => {
     if (!user) return;
-    void setFinanceJobLossMode(user.uid, on).catch(() => message.error("Could not update job loss mode."));
+    void setFinanceJobLossMode(user.uid, on).catch(() => message.error("Could not update Jobless Mode."));
   };
   const states = new Map(budgets.map((budget) => [budget.id, progressOf(budget)]));
   const totalCurrency = totalBudgets[0]?.currency ?? defaultCurrencyOf(ownAccounts);
@@ -569,7 +569,7 @@ export function FinanceBudgets() {
       </>} />
       {financeError && <Alert type="error" title="Could not load your finance data. Reload to try again." style={{ marginBottom: 24 }} />}
       {!financeReady ? <Spin /> : <>
-        {jobLossMode && <Alert type="warning" showIcon icon={<SnowflakeIcon />} title={`Job loss mode is on. ${freezableCount === 0 ? "No budgets are marked to freeze." : `${freezableCount} ${freezableCount === 1 ? "budget is" : "budgets are"} frozen at zero, so any spending in ${freezableCount === 1 ? "it" : "them"} shows as over budget.`}`} action={<Button size="small" disabled={disabled} onClick={() => toggleJobLossMode(false)}>Turn off</Button>} style={{ marginBottom: 16 }} />}
+        {jobLossMode && <Alert type="warning" showIcon icon={<SnowflakeIcon />} title={`Jobless Mode is on. ${freezableCount === 0 ? "No budgets are marked to freeze." : `${freezableCount} ${freezableCount === 1 ? "budget is" : "budgets are"} frozen at zero, so any spending in ${freezableCount === 1 ? "it" : "them"} shows as over budget.`}`} action={<Button size="small" disabled={disabled} onClick={() => toggleJobLossMode(false)}>Turn off</Button>} style={{ marginBottom: 16 }} />}
         {budgets.length > 0 && <Card size="small" role="status" style={{ marginBottom: 20, position: "relative", overflow: "hidden", background: TOTAL_COLORS[totalProgress.status], borderColor: TOTAL_COLORS[totalProgress.status], color: accountTextColor(TOTAL_COLORS[totalProgress.status]), boxShadow: token.boxShadowTertiary }} styles={{ body: { padding: 20 } }}>
           <FundOutlined aria-hidden style={{ position: "absolute", right: -10, bottom: -13, fontSize: 96, opacity: 0.14, pointerEvents: "none" }} />
           <div style={{ position: "relative" }}>
@@ -640,8 +640,8 @@ export function FinanceBudgets() {
                 style={{ marginInlineEnd: 0, cursor: "pointer", border: `1px solid ${token.colorTextTertiary}` }}>Clear</Tag>}
             </Flex>
             <Flex align="center" gap={8}>
-            <Tip title={freezableCount === 0 ? "Edit a budget and turn on \"Freeze in job loss mode\" to use this" : jobLossMode ? "Turn off to restore your frozen budgets" : `Freeze ${freezableCount} non-essential ${freezableCount === 1 ? "budget" : "budgets"} if you lose your income`}>
-              <Button size="small" danger={jobLossMode} type={jobLossMode ? "primary" : "default"} icon={<SnowflakeIcon />} aria-pressed={jobLossMode} disabled={disabled || (freezableCount === 0 && !jobLossMode)} onClick={() => toggleJobLossMode(!jobLossMode)}>Job loss mode</Button>
+            <Tip title={freezableCount === 0 ? "Edit a budget and turn on \"Freeze in Jobless Mode\" to use this" : jobLossMode ? "Turn off to restore your frozen budgets" : `Freeze ${freezableCount} non-essential ${freezableCount === 1 ? "budget" : "budgets"} if you lose your income`}>
+              <Button size="small" danger={jobLossMode} type={jobLossMode ? "primary" : "default"} icon={<SnowflakeIcon />} aria-pressed={jobLossMode} disabled={disabled || (freezableCount === 0 && !jobLossMode)} onClick={() => toggleJobLossMode(!jobLossMode)}>Jobless Mode</Button>
             </Tip>
             <Segmented size="small" aria-label="Budget view" value={view} onChange={(value) => { setView(value as "cards" | "list"); saveView(value as "cards" | "list"); }} options={[{ value: "cards", icon: <AppstoreOutlined />, title: "Cards" }, { value: "list", icon: <UnorderedListOutlined />, title: "List" }]} />
             {budgets.length > 1 && <Tip title={locked ? "Unlock to reorder budgets" : "Lock budget order"}>
