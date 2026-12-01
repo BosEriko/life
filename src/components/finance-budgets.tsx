@@ -150,8 +150,8 @@ function AverageBar({ spent, outside, monthTotal, currency, budget, average, exp
         {legend(<span style={{ width: 12, height: 8, borderRadius: 999, background: "currentColor" }} />, "In budgets")}
         {legend(<span style={{ width: 12, height: 8, borderRadius: 999, background: OUTSIDE_FILL }} />, "Outside budgets")}
         {average > 0 && legend(<span style={{ width: 12, height: 8, borderRadius: 999, background: "currentColor", opacity: 0.28 }} />, "Average month")}
-        {legend(<span style={{ width: 4, height: 12, borderRadius: 2, background: "currentColor", boxShadow: "0 0 0 1.5px rgba(0, 0, 0, 0.35)" }} />, "Budget")}
         {expected !== undefined && legend(<span style={{ width: 2, height: 12, borderRadius: 1, background: "currentColor", opacity: 0.6 }} />, "Today")}
+        {legend(<span style={{ width: 4, height: 12, borderRadius: 2, background: "currentColor", boxShadow: "0 0 0 1.5px rgba(0, 0, 0, 0.35)" }} />, "Budget")}
       </Flex>
       {note && <div role="note" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 10, padding: "4px 10px", borderRadius: 999, background: "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600 }}>{share >= 1 ? <WarningOutlined /> : <ExclamationCircleOutlined />}{note}</div>}
     </div>
@@ -567,7 +567,7 @@ export function FinanceBudgets() {
         {budgets.length > 0 && <Space.Compact>
           <Button icon={<LeftOutlined />} aria-label={`Previous ${periodUnit}`} onClick={() => setPeriodOffset((value) => value - 1)} />
           <Tip title={periodOffset < 0 ? `Back to this ${periodUnit}` : undefined}>
-            <Button onClick={() => setPeriodOffset(0)} aria-label={`${viewLabel}${periodOffset < 0 ? `. Back to this ${periodUnit}` : ""}`} style={{ fontWeight: 600, minWidth: 136, cursor: periodOffset < 0 ? "pointer" : "default" }}>{viewLabel}</Button>
+            <Button onClick={() => setPeriodOffset(0)} aria-label={`${viewLabel}${periodOffset < 0 ? `. Back to this ${periodUnit}` : ""}`} disabled={periodOffset >= 0} style={{ fontWeight: 600, minWidth: 136 }}>{viewLabel}</Button>
           </Tip>
           <Button icon={<RightOutlined />} aria-label={`Next ${periodUnit}`} disabled={periodOffset >= 0} onClick={() => setPeriodOffset((value) => Math.min(0, value + 1))} />
         </Space.Compact>}
