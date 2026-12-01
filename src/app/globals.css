@@ -559,6 +559,7 @@ body.todo-board-grabbing * {
 }
 
 .solid-surface-segmented.ant-segmented {
+  color: inherit;
   background: rgba(0, 0, 0, 0.22);
   border-radius: 999px !important;
 }
@@ -568,8 +569,22 @@ body.todo-board-grabbing * {
   border-radius: 999px !important;
 }
 
+.solid-surface-segmented .ant-segmented-group {
+  gap: 4px;
+}
+
 .solid-surface-segmented .ant-segmented-item {
   color: inherit;
+}
+
+.solid-surface-segmented.ant-segmented .ant-segmented-item:not(.ant-segmented-item-selected):hover,
+.solid-surface-segmented.ant-segmented .ant-segmented-item:not(.ant-segmented-item-selected):active {
+  color: inherit !important;
+}
+
+.solid-surface-segmented.ant-segmented .ant-segmented-item:not(.ant-segmented-item-selected):hover::after,
+.solid-surface-segmented.ant-segmented .ant-segmented-item:not(.ant-segmented-item-selected):active::after {
+  background-color: rgba(0, 0, 0, 0.3) !important;
 }
 
 .solid-surface-segmented .ant-segmented-item-selected,

@@ -65,6 +65,7 @@ const LIGHT_COMPONENTS = {
   Button: { fontWeight: 700 },
   Tooltip: { controlHeight: 0 },
   Segmented: { trackPadding: 4, trackBg: "#e7f3ea" },
+  Badge: { indicatorHeightSM: 16, textFontSizeSM: 10 },
   Table: { headerBg: "#e7f3ea", headerColor: "#607066" },
 };
 
@@ -72,6 +73,7 @@ const DARK_COMPONENTS = {
   Button: { fontWeight: 700, primaryColor: "#10140f" },
   Tooltip: { controlHeight: 0 },
   Segmented: { trackPadding: 4 },
+  Badge: { indicatorHeightSM: 16, textFontSizeSM: 10 },
 };
 
 const DarkContext = createContext(false);

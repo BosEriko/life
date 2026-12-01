@@ -212,7 +212,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Currency</Typography.Text>
                 <Select aria-label="Filter people by currency" value={currency} onChange={setCurrency} style={{ width: "100%" }} options={[{ value: "all", label: "All currencies" }, ...[...new Set(debtAccounts.map((account) => account.currency))].map((value) => ({ value, label: value }))]} />
               </div>
-              <Checkbox checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} style={{ paddingBlock: 5 }}>Show hidden{hiddenCount ? ` (${hiddenCount})` : ""}</Checkbox>
+              <Checkbox checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} style={{ height: token.controlHeight, alignItems: "center" }}>Show hidden{hiddenCount ? ` (${hiddenCount})` : ""}</Checkbox>
             </div>
           </Card>
           <div style={{ minWidth: 0 }}>
