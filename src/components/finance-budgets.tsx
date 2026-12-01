@@ -582,24 +582,24 @@ export function FinanceBudgets() {
           <div style={{ position: "relative" }}>
             <Flex align="center" justify="space-between" gap={8} wrap>
               <Flex align="center" gap={10} wrap>
-                <Typography.Text strong style={{ color: "inherit" }}><TotalIcon style={{ marginRight: 8 }} />{BUDGET_PERIOD_LABELS[totalPeriod]} budgets{multipleCurrencies ? ` · ${totalCurrency}` : ""}</Typography.Text>
-                <span style={{ padding: "2px 10px", borderRadius: 999, background: "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600 }}>{STATUS_LABELS[totalProgress.status]}</span>
+                <Typography.Text strong style={{ color: "inherit" }}>{BUDGET_PERIOD_LABELS[totalPeriod]} budgets{multipleCurrencies ? ` · ${totalCurrency}` : ""}</Typography.Text>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 10px", borderRadius: 999, background: "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600 }}><TotalIcon aria-hidden />{STATUS_LABELS[totalProgress.status]}</span>
                 <Tip title={totalFormula} placement="bottom">
                   <InfoCircleOutlined aria-label={totalFormula} style={{ opacity: 0.85, cursor: "help" }} />
                 </Tip>
               </Flex>
               <Flex align="center" gap={8} wrap>
-                {groupKeys.length > 1 && <Dropdown trigger={["click"]} menu={{ items: groupKeys.map((key) => ({ key, label: groupLabel(key) })), selectable: true, selectedKeys: totalKey ? [totalKey] : [], onClick: ({ key }) => { setTotalChoice(key); setPeriodOffset(0); } }}>
-                  <Button type="text" size="small" aria-label={`Showing ${groupLabel(totalKey ?? "")} budgets. Change`} style={pillStyle}>
-                    {groupLabel(totalKey ?? "")} <DownOutlined style={{ fontSize: 10 }} />
-                  </Button>
-                </Dropdown>}
-                {spendingView && <Dropdown trigger={["click"]} menu={{ items: EMERGENCY_FUND_AVERAGE_MONTHS.map((value) => ({ key: String(value), label: monthsText(value) })), selectable: true, selectedKeys: [String(averageMonths)], onClick: ({ key }) => chooseAverage(Number(key)) }}>
+                {spendingView &&<Dropdown trigger={["click"]} menu={{ items: EMERGENCY_FUND_AVERAGE_MONTHS.map((value) => ({ key: String(value), label: monthsText(value) })), selectable: true, selectedKeys: [String(averageMonths)], onClick: ({ key }) => chooseAverage(Number(key)) }}>
                   <Button type="text" size="small" aria-label={`Average spending over: ${monthsText(averageMonths)}. Change period`} style={pillStyle}>
                     Average: {monthsText(averageMonths)} <DownOutlined style={{ fontSize: 10 }} />
                   </Button>
                 </Dropdown>}
                 {spendingAvailable && <Segmented size="small" className="solid-surface-segmented" aria-label="Bar view" value={bar} onChange={(value) => { setBar(value as "budget" | "spending"); saveBar(value as "budget" | "spending"); }} options={[{ value: "budget", label: "Budget", icon: <WalletOutlined /> }, { value: "spending", label: "Spending", icon: <LineChartOutlined /> }]} />}
+                {groupKeys.length > 1 && <Dropdown trigger={["click"]} menu={{ items: groupKeys.map((key) => ({ key, label: groupLabel(key) })), selectable: true, selectedKeys: totalKey ? [totalKey] : [], onClick: ({ key }) => { setTotalChoice(key); setPeriodOffset(0); } }}>
+                  <Button type="text" size="small" aria-label={`Showing ${groupLabel(totalKey ?? "")} budgets. Change`} style={pillStyle}>
+                    {groupLabel(totalKey ?? "")} <DownOutlined style={{ fontSize: 10 }} />
+                  </Button>
+                </Dropdown>}
               </Flex>
             </Flex>
             <Flex align="center" gap={4} wrap style={{ fontSize: 12, marginTop: 4 }}>
