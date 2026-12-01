@@ -62,7 +62,7 @@ function budgetSummary(budget: FinanceBudget, categories: FinanceCategory[], acc
   const names = budget.categoryIds.map((id) => categories.find((category) => category.id === id)).filter((category): category is FinanceCategory => !!category).map((category) => categoryPath(categories, category));
   const accountNames = budget.accountIds.map((id) => accounts.find((account) => account.id === id && !account.deletedAt)?.name).filter((name): name is string => !!name);
   const list = (items: string[], all: string) => (items.length === 0 ? all : items.length <= 2 ? items.join(", ") : `${items.slice(0, 2).join(", ")} +${items.length - 2}`);
-  return [list(names, "All categories"), list(accountNames, "All accounts"), ...(recordLabels(labels, budget.labels).length ? [list(recordLabels(labels, budget.labels).map((label) => label.name), "")] : []), budget.currency].join(" · ");
+  return [list(names, "All categories"), list(accountNames, "All accounts"), ...(recordLabels(labels, budget.labels).length ? [list(recordLabels(labels, budget.labels).map((label) => label.name), "")] : [])].join(" · ");
 }
 
 function defaultCurrencyOf(accounts: FinanceAccount[]) {
@@ -462,7 +462,7 @@ export function FinanceBudgets() {
             <CategoryGlyph icon={budget.icon} style={{ fontSize: 18, marginTop: 2, opacity: 0.9, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <Typography.Text strong style={{ display: "block", color: "inherit", overflowWrap: "anywhere" }}>{budget.name}</Typography.Text>
-              <Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]}{budget.fixed ? " · Fixed" : ""} · {budgetSummary(budget, financeCategories, financeAccounts, financeLabels)}</Typography.Text>
+              <Tip title={budgetSummary(budget, financeCategories, financeAccounts, financeLabels)}><Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · {budget.currency}{budget.fixed ? " · Fixed" : ""}</Typography.Text></Tip>
             </div>
             {actions(budget)}
           </Flex>
