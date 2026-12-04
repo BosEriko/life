@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { Alert, App, Button, Card, ColorPicker, Dropdown, Empty, Flex, Form, Grid, InputNumber, Input, Segmented, Select, Space, Spin, Switch, Tag, Typography, theme } from "antd";
-import { AppstoreOutlined, CheckCircleOutlined, DownOutlined, InboxOutlined, EditOutlined, EyeFilled, EyeOutlined, FieldTimeOutlined, InfoCircleOutlined, LineChartOutlined, ShoppingOutlined, WalletOutlined, ExclamationCircleOutlined, FundOutlined, HolderOutlined, UnorderedListOutlined, LeftOutlined, LockOutlined, PlusOutlined, RightOutlined, TransactionOutlined, UnlockOutlined, WarningOutlined, CloseOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, CheckCircleOutlined, ClockCircleOutlined, DownOutlined, InboxOutlined, EditOutlined, EyeFilled, EyeOutlined, FieldTimeOutlined, InfoCircleOutlined, LineChartOutlined, ShoppingOutlined, WalletOutlined, ExclamationCircleOutlined, FundOutlined, HolderOutlined, UnorderedListOutlined, LeftOutlined, LockOutlined, PlusOutlined, RightOutlined, TransactionOutlined, UnlockOutlined, WarningOutlined, CloseOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSnowflake } from "@fortawesome/free-solid-svg-icons";
@@ -36,7 +36,12 @@ const BudgetPaceChart = dynamic(() => import("@/components/finance-overview-char
 
 const TOTAL_COLORS: Record<BudgetStatus, string> = { "on-track": FINANCE_STATUS_COLORS.good, under: FINANCE_STATUS_COLORS.good, "at-risk": FINANCE_STATUS_COLORS.fair, over: FINANCE_STATUS_COLORS.low };
 
-const STATUS_LABELS: Record<BudgetStatus, string> = { "on-track": "On track", "at-risk": "At risk", over: "Over budget", under: "Within budget" };
+type ShownStatus = BudgetStatus | "flexible";
+const STATUS_LABELS: Record<ShownStatus, string> = { "on-track": "On track", "at-risk": "At risk", over: "Over budget", under: "Within budget", flexible: "Flexible" };
+
+function shownStatus(status: BudgetStatus, fixed: boolean): ShownStatus {
+  return fixed && status === "on-track" ? "flexible" : status;
+}
 
 function useBudgetScope(): BudgetScope {
   const { financeCategories, financeAccounts } = useHealthData();
@@ -51,7 +56,7 @@ function useBudgetScope(): BudgetScope {
 
 function useStatusColor() {
   const { token } = theme.useToken();
-  return (status: BudgetStatus) => (status === "over" ? token.colorError : status === "at-risk" ? token.colorWarning : token.colorSuccess);
+  return (status: ShownStatus) => (status === "over" ? token.colorError : status === "at-risk" ? token.colorWarning : status === "flexible" ? token.colorInfo : token.colorSuccess);
 }
 
 const PERIOD_UNITS: Record<BudgetPeriod, string> = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
@@ -97,7 +102,7 @@ function recoveryMarker(progress: ReturnType<typeof budgetProgress>) {
   return { at: (progress.elapsed + progress.recoveryDays) / progress.total, title: `Spend again on ${date}. You're spending ahead of pace, so if you spend nothing until then, you'll be back on track.` };
 }
 
-const PILL_TINTS: Partial<Record<BudgetStatus, string>> = { over: "rgba(255, 77, 79, 0.5)", "at-risk": "rgba(250, 173, 20, 0.5)" };
+const PILL_TINTS: Partial<Record<ShownStatus, string>> = { over: "rgba(255, 77, 79, 0.5)", "at-risk": "rgba(250, 173, 20, 0.5)" };
 
 function monthsText(months: number) {
   return `${months} ${months === 1 ? "month" : "months"}`;
@@ -151,8 +156,8 @@ function AverageBar({ spent, outside, monthTotal, currency, budget, average, exp
   );
 }
 
-function StatusPill({ status }: { status: BudgetStatus }) {
-  const Icon = status === "over" ? WarningOutlined : status === "at-risk" ? ExclamationCircleOutlined : CheckCircleOutlined;
+function StatusPill({ status }: { status: ShownStatus }) {
+  const Icon = status === "over" ? WarningOutlined : status === "at-risk" ? ExclamationCircleOutlined : status === "flexible" ? ClockCircleOutlined : CheckCircleOutlined;
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "1px 10px", borderRadius: 999, background: PILL_TINTS[status] ?? "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>
       <Icon aria-hidden />
@@ -175,7 +180,7 @@ function FrozenPill({ armed = false }: { armed?: boolean }) {
   return armed ? <Tip title="Freezes when Jobless Mode is on">{pill}</Tip> : pill;
 }
 
-function BudgetPills({ status, frozen, freezable }: { status: BudgetStatus; frozen: boolean; freezable: boolean }) {
+function BudgetPills({ status, frozen, freezable }: { status: ShownStatus; frozen: boolean; freezable: boolean }) {
   if (frozen) return <Flex gap={6} wrap>{status === "over" && <StatusPill status={status} />}<FrozenPill /></Flex>;
   if (freezable) return <Flex gap={6} wrap><StatusPill status={status} /><FrozenPill armed /></Flex>;
   return <StatusPill status={status} />;
@@ -239,7 +244,7 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       </Form.Item>
       <Form.Item label="Labels" extra="Leave empty to ignore labels. Records with any of these labels count."><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
       <Form.Item label="Currency" required extra={pickedCurrency ? "Set by the accounts you picked." : undefined}><Select aria-label="Budget currency" showSearch value={currency} disabled={!!pickedCurrency} onChange={setCurrencyChoice} options={CURRENCIES.map((value) => ({ value, label: value }))} /></Form.Item>
-      {period !== "daily" && <Form.Item label="Fixed expense" extra="For one payment per period, like rent. Skips pace tracking."><Switch aria-label="Fixed expense" checked={fixed} onChange={setFixed} /></Form.Item>}
+      {period !== "daily" && <Form.Item label="Flexible timing" extra="Spend any time in the period; only going over the limit counts."><Switch aria-label="Flexible timing" checked={fixed} onChange={setFixed} /></Form.Item>}
       <Form.Item label="Freeze in Jobless Mode" extra="For things you'd cut if you lost your income, like travel or dining out. While Jobless Mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in Jobless Mode" checked={freezable} onChange={setFreezable} /></Form.Item>
       <Form.Item label="Color" required><ColorPicker aria-label="Budget color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /></Form.Item>
       <Form.Item label="Icon" required style={{ marginBottom: 0 }}><FinanceIconPicker value={icon} color={color} onChange={setIcon} /></Form.Item>
@@ -292,7 +297,7 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
       <Flex align="baseline" justify="space-between" gap={8} wrap style={{ marginBottom: 8 }}>
         <Typography.Text style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(spent, budget.currency)} <Typography.Text type="secondary" style={{ fontSize: 14, fontWeight: 400 }}>of {frozen ? <><s>{money(saved.amountMinor, budget.currency)}</s> {money(0, budget.currency)}</> : money(budget.amountMinor, budget.currency)}</Typography.Text></Typography.Text>
         <Flex gap={6} wrap>
-          {(!frozen || progress.status === "over") && <Tag className="status-tag" color={statusColor(progress.status)} icon={progress.status === "over" ? <WarningOutlined /> : progress.status === "at-risk" ? <ExclamationCircleOutlined /> : <CheckCircleOutlined />} style={{ marginInlineEnd: 0 }}>{STATUS_LABELS[progress.status]}</Tag>}
+          {(!frozen || progress.status === "over") && (() => { const status = shownStatus(progress.status, saved.fixed); return <Tag className="status-tag" color={statusColor(status)} icon={status === "over" ? <WarningOutlined /> : status === "at-risk" ? <ExclamationCircleOutlined /> : status === "flexible" ? <ClockCircleOutlined /> : <CheckCircleOutlined />} style={{ marginInlineEnd: 0 }}>{STATUS_LABELS[status]}</Tag>; })()}
           {frozen && <Tag className="status-tag" icon={<SnowflakeIcon />} style={{ marginInlineEnd: 0 }}>Frozen</Tag>}
         </Flex>
       </Flex>
@@ -407,7 +412,7 @@ export function FinanceBudgets() {
   const [editing, setEditing] = useState<FinanceBudget | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
-  const [statusChoice, setStatusChoice] = useState<"on-track" | "at-risk" | "over" | null>(null);
+  const [statusChoice, setStatusChoice] = useState<"on-track" | "at-risk" | "over" | "flexible" | null>(null);
   const [view, setView] = useState<"cards" | "list">(loadView);
   const [bar, setBar] = useState<"budget" | "spending">(loadBar);
   const [totalChoice, setTotalChoice] = useState<string | null>(null);
@@ -468,10 +473,11 @@ export function FinanceBudgets() {
   const TotalIcon = totalProgress.status === "over" ? WarningOutlined : totalProgress.status === "at-risk" ? ExclamationCircleOutlined : CheckCircleOutlined;
   const pillStyle = { color: "inherit", fontWeight: 600, background: "rgba(0, 0, 0, 0.22)", borderRadius: 999, paddingInline: 10 };
   const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets in ${totalCurrency}. A record that fits more than one budget is counted in each.${spendingView ? ` Outside budgets is spending this month that isn't in any of these budgets. Average spending is all your ${totalCurrency} spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
-  const counts = { "on-track": 0, "at-risk": 0, over: 0 };
-  for (const state of states.values()) if (state.progress.status !== "under") counts[state.progress.status] += 1;
+  const counts = { "on-track": 0, "at-risk": 0, over: 0, flexible: 0 };
+  const listedStatus = (budget: FinanceBudget): keyof typeof counts | null => { const status = states.get(budget.id)?.progress.status; if (!status || status === "under") return null; return budget.fixed && status === "on-track" ? "flexible" : status; };
+  for (const budget of budgets) { const status = listedStatus(budget); if (status) counts[status] += 1; }
   const statusFilter = statusChoice && counts[statusChoice] ? statusChoice : null;
-  const visibleIds = budgets.filter((budget) => !statusFilter || states.get(budget.id)?.progress.status === statusFilter).map((budget) => budget.id);
+  const visibleIds = budgets.filter((budget) => !statusFilter || listedStatus(budget) === statusFilter).map((budget) => budget.id);
   const defaultCurrency = defaultCurrencyOf(ownAccounts);
   const blank = (): FinanceBudget => ({ id: crypto.randomUUID(), name: "", color: "#F44336", icon: "utensils", amountMinor: 0, currency: defaultCurrency, period: "monthly", categoryIds: [], accountIds: [], labels: [], fixed: false, order: budgets.reduce((max, budget) => Math.max(max, budget.order + 1), 0) });
   const remove = (budget: FinanceBudget) => {
@@ -509,7 +515,7 @@ export function FinanceBudgets() {
             <div style={{ minWidth: 0 }}>
               <Flex align="center" gap={8} wrap>
                 <Typography.Text strong style={{ color: "inherit", overflowWrap: "anywhere" }}>{budget.name}</Typography.Text>
-                <BudgetPills status={progress.status} frozen={state.frozen} freezable={budget.freezable === true} />
+                <BudgetPills status={shownStatus(progress.status, budget.fixed)} frozen={state.frozen} freezable={budget.freezable === true} />
               </Flex>
               <Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · <PaceText budget={budget} progress={progress} frozen={state.frozen} /></Typography.Text>
             </div>
@@ -536,13 +542,13 @@ export function FinanceBudgets() {
             <CategoryGlyph icon={budget.icon} style={{ fontSize: 18, marginTop: 2, opacity: 0.9, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <Typography.Text strong style={{ display: "block", color: "inherit", overflowWrap: "anywhere" }}>{budget.name}</Typography.Text>
-              <Tip title={budgetSummary(budget, financeCategories, financeAccounts, financeLabels)}><Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · {budget.currency}{budget.fixed ? " · Fixed" : ""}</Typography.Text></Tip>
+              <Tip title={budgetSummary(budget, financeCategories, financeAccounts, financeLabels)}><Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · {budget.currency}</Typography.Text></Tip>
             </div>
             {actions(budget)}
           </Flex>
           <Flex align="baseline" justify="space-between" gap={8} wrap>
             <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, budget.currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {limitOf(budget)}</span></span>
-            <BudgetPills status={progress.status} frozen={state.frozen} freezable={budget.freezable === true} />
+            <BudgetPills status={shownStatus(progress.status, budget.fixed)} frozen={state.frozen} freezable={budget.freezable === true} />
           </Flex>
           <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} recovery={recoveryMarker(progress)} solid />
           <Flex justify="space-between" align="start" gap={8} wrap>
@@ -624,8 +630,9 @@ export function FinanceBudgets() {
         {budgets.length === 0 ? <Card><EmptyState title="No budgets yet" description="Set a spending limit, like ₱10,000 a month for food, and see if you're on pace to stay within it." action={<Button type="primary" icon={<PlusOutlined />} disabled={disabled} onClick={() => setEditing(blank())}>Add budget</Button>} /></Card> : <>
           <Flex align="center" justify="space-between" gap={12} wrap style={{ marginBottom: 16 }}>
             <Flex gap={8} wrap>
-              {([["on-track", CheckCircleOutlined, "on track"], ["at-risk", ExclamationCircleOutlined, "at risk"], ["over", WarningOutlined, "over budget"]] as const).map(([status, Icon, label]) => {
+              {([["flexible", ClockCircleOutlined, "flexible"], ["on-track", CheckCircleOutlined, "on track"], ["at-risk", ExclamationCircleOutlined, "at risk"], ["over", WarningOutlined, "over budget"]] as const).map(([status, Icon, label]) => {
                 const count = counts[status];
+                if (status === "flexible" && !count) return null;
                 const tint = count ? statusColor(status) : undefined;
                 const toggle = () => setStatusChoice(statusFilter === status ? null : status);
                 const style: CSSProperties = tint
