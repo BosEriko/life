@@ -23,6 +23,7 @@ import { TaskDescription } from "@/components/task-description";
 import { EmptyState } from "@/components/empty-state";
 import { ownFinanceAccounts, useTaskCompletion } from "@/components/task-finance";
 import { CategorySelect } from "@/components/finance-category-select";
+import { LabelMultiSelect } from "@/components/finance-label-select";
 import { MISSING_CATEGORY_ID } from "@/lib/finance-categories";
 import { accountOption } from "@/components/finance-record-modal";
 import { currencyDigits, money, taskFinanceValidation, toMinor, type FinanceAccount } from "@/lib/finance";
@@ -125,6 +126,7 @@ function TaskForm({ initial, onSaved, onCancel }: { initial: Task; onSaved: (tas
           <Select aria-label="Finance account" value={finance.accountId || undefined} onChange={chooseFinanceAccount} placeholder="Account" options={ownAccounts.map((account: FinanceAccount) => ({ value: account.id, label: accountOption(account) }))} />
           <InputNumber aria-label="Finance amount" placeholder="Amount" value={finance.amountMinor ? finance.amountMinor / 10 ** currencyDigits(financeCurrency) : null} onChange={(value) => patchFinance({ amountMinor: value === null ? 0 : toMinor(value, financeCurrency) })} min={0} precision={currencyDigits(financeCurrency)} style={{ width: "100%" }} suffix={financeCurrency} />
           <CategorySelect ariaLabel="Finance category" value={finance.category || undefined} onChange={(category) => patchFinance({ category })} placeholder="Category" />
+          <LabelMultiSelect ariaLabel="Finance labels" value={finance.labels ?? []} onChange={(labels) => patchFinance({ labels })} placeholder="Labels (Optional)" />
           <Input aria-label="Finance description" placeholder={draft.title.trim() ? `Description (defaults to "${draft.title.trim()}")` : "Description (defaults to the task title)"} maxLength={2000} value={finance.description} onChange={(event) => patchFinance({ description: event.target.value })} />
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>Checking this task off opens a quick confirm with this amount, which you can change. Unchecking removes the record.</Typography.Text>
         </Flex>}

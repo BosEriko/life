@@ -251,6 +251,7 @@ export function taskFinanceValidation(finance: TaskFinance, accounts: FinanceAcc
   if (!Number.isSafeInteger(finance.amountMinor) || finance.amountMinor <= 0) return "Enter an amount greater than zero.";
   if (!finance.category.trim() || finance.category.length > 80) return "Choose a category.";
   if (finance.description.length > 2000) return "Keep the description under 2,000 characters.";
+  if ((finance.labels ?? []).length > 20) return "Choose up to 20 labels.";
   return null;
 }
 
@@ -264,7 +265,7 @@ export function taskRecord(task: Pick<Task, "id" | "title" | "time">, date: stri
     destinationId: null,
     currency: account?.currency ?? "",
     category: finance.category.trim(),
-    labels: [],
+    labels: finance.labels ?? [],
     date,
     occurredAt: (date === today ? now : new Date(`${date}T${task.time}:00`)).toISOString(),
     description: finance.description.trim() || task.title.trim(),
