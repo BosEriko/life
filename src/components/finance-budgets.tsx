@@ -89,17 +89,18 @@ function PaceText({ budget, progress, frozen = false }: { budget: FinanceBudget;
   return <>{money(progress.dailyAllowanceMinor, budget.currency)}/day · {progress.daysLeft} {progress.daysLeft === 1 ? "day" : "days"} left</>;
 }
 
-function ProgressBar({ ratio, expected, recovery, color, solid = false }: { ratio: number; expected?: number; recovery?: { at: number; title: string }; color?: string; solid?: boolean }) {
+function ProgressBar({ ratio, expected, recovery, color, solid = false }: { ratio: number; expected?: number; recovery?: { at: number; day: string; title: string }; color?: string; solid?: boolean }) {
   const marks: MeterMark[] = [];
   if (expected !== undefined) marks.push({ at: expected, title: "Where you should be today" });
-  if (recovery) marks.push({ at: recovery.at, kind: "target", tip: recovery.title });
+  if (recovery) marks.push({ at: recovery.at, kind: "pin", pin: recovery.day, tip: recovery.title });
   return <MeterBar aria-hidden solid={solid} color={color} fills={[{ ratio: ratio > 0 ? Math.max(0.02, ratio) : 0 }]} marks={marks} />;
 }
 
 function recoveryMarker(progress: ReturnType<typeof budgetProgress>) {
   if (progress.recoveryDays <= 0 || progress.elapsed + progress.recoveryDays >= progress.total) return undefined;
-  const date = dayjs(todayKey()).add(progress.recoveryDays + 1, "day").format("MMM D");
-  return { at: (progress.elapsed + progress.recoveryDays) / progress.total, title: `Spend again on ${date}. You're spending ahead of pace, so if you spend nothing until then, you'll be back on track.` };
+  const day = dayjs(todayKey()).add(progress.recoveryDays + 1, "day");
+  const date = day.format("MMM D");
+  return { at: (progress.elapsed + progress.recoveryDays) / progress.total, day: day.format("D"), title: `Spend again on ${date}. You're spending ahead of pace, so if you spend nothing until then, you'll be back on track.` };
 }
 
 const PILL_TINTS: Partial<Record<ShownStatus, string>> = { over: "rgba(255, 77, 79, 0.5)", "at-risk": "rgba(250, 173, 20, 0.5)" };
