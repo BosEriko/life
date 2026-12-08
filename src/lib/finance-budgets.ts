@@ -4,7 +4,7 @@ export const BUDGET_PERIODS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
 export const BUDGET_PERIOD_LABELS: Record<BudgetPeriod, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 
-export type FinanceBudget = { id: string; name: string; color: string; icon: string; amountMinor: number; currency: string; period: BudgetPeriod; categoryIds: string[]; accountIds: string[]; labels: string[]; fixed: boolean; freezable?: boolean; order: number };
+export type FinanceBudget = { id: string; name: string; color: string; icon: string; amountMinor: number; currency: string; period: BudgetPeriod; categoryIds: string[]; accountIds: string[]; labels: string[]; fixed: boolean; freezable?: boolean; deadlineDay?: number | null; order: number };
 
 export type BudgetScope = { categoryIdsOf: (category: string) => string[]; defaultAccountIds: Set<string> };
 
@@ -89,6 +89,20 @@ export function budgetProgress(budget: Pick<FinanceBudget, "amountMinor" | "peri
   };
 }
 
+export function budgetDeadline(day: number, date: string) {
+  const { start, end } = budgetPeriodBounds("monthly", date);
+  return `${start.slice(0, 8)}${String(Math.min(day, daysInclusive(start, end))).padStart(2, "0")}`;
+}
+
+export function budgetDaysLeft(budget: Pick<FinanceBudget, "period" | "deadlineDay">, progress: { current: boolean; daysLeft: number }, date: string, today: string) {
+  const leftText = (days: number) => `${days} ${days === 1 ? "day" : "days"} left`;
+  if (budget.period !== "monthly" || budget.deadlineDay == null) return { text: leftText(progress.daysLeft), due: null };
+  const deadline = budgetDeadline(budget.deadlineDay, date);
+  const day = Number(deadline.slice(8, 10));
+  const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return { text: leftText(progress.current ? Math.max(0, daysInclusive(today, deadline)) : 0), due: `${day}${suffix}` };
+}
+
 export function budgetValidation(budget: FinanceBudget, accounts: FinanceAccount[]) {
   const name = budget.name.trim();
   if (!name || name.length > 60) return "Enter a budget name of up to 60 characters.";
@@ -103,6 +117,7 @@ export function budgetValidation(budget: FinanceBudget, accounts: FinanceAccount
     if (!account || account.deletedAt || account.type === "Debt") return "Choose your own accounts.";
     if (account.currency !== budget.currency) return "All accounts in a budget must use the same currency.";
   }
+  if (budget.deadlineDay != null && (!Number.isInteger(budget.deadlineDay) || budget.deadlineDay < 1 || budget.deadlineDay > 31)) return "Choose a deadline day from 1 to 31.";
   if (!Number.isFinite(budget.order)) return "Enter a valid order.";
   return null;
 }

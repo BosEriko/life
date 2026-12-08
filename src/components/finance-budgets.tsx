@@ -27,7 +27,7 @@ import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-lab
 import { FinanceRecordModal, accountOption } from "@/components/finance-record-modal";
 import { accountTextColor, averageMonthlySpending, CURRENCIES, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, currencyDigits, isDebtAccount, money, sortAccounts, toMinor, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { categoryPath, mainCategory, resolveCategory, type FinanceCategory } from "@/lib/finance-categories";
-import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, effectiveBudget, isFrozen, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
+import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetDaysLeft, budgetValidation, effectiveBudget, isFrozen, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
 import { mergeById } from "@/lib/merge-records";
 import { deleteFinanceBudget, deleteFinanceRecord, reorderFinanceBudgets, saveFinanceBudget, setEmergencyFundAverageMonths, setFinanceBudgetsLocked, setFinanceJobLossMode } from "@/models/users/finance";
 import { todayKey } from "@/models/users/dailies";
@@ -81,12 +81,17 @@ function defaultCurrencyOf(accounts: FinanceAccount[]) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "PHP";
 }
 
-function PaceText({ budget, progress, frozen = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; frozen?: boolean }) {
+function PaceText({ budget, progress, date, frozen = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; date: string; frozen?: boolean }) {
   if (frozen && progress.leftMinor >= 0) return <>Frozen · no spending planned</>;
   if (progress.leftMinor < 0) return <>Over by {money(-progress.leftMinor, budget.currency)}</>;
   if (progress.leftMinor === 0) return <>No budget left</>;
   if (budget.period === "daily") return <>{money(progress.leftMinor, budget.currency)} left today</>;
-  return <>{money(progress.dailyAllowanceMinor, budget.currency)}/day · {progress.daysLeft} {progress.daysLeft === 1 ? "day" : "days"} left</>;
+  return <>{money(progress.dailyAllowanceMinor, budget.currency)}/day · <DaysLeft budget={budget} progress={progress} date={date} /></>;
+}
+
+function DaysLeft({ budget, progress, date }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; date: string }) {
+  const { text, due } = budgetDaysLeft(budget, progress, date, todayKey());
+  return <>{text}{due && <> <Tip title="Due date"><span>({due})</span></Tip></>}</>;
 }
 
 function ProgressBar({ ratio, expected, recovery, color, solid = false }: { ratio: number; expected?: number; recovery?: { at: number; day: string; title: string }; color?: string; solid?: boolean }) {
@@ -221,12 +226,13 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
   const [currencyChoice, setCurrencyChoice] = useState(initial.currency);
   const [fixed, setFixed] = useState(initial.fixed);
   const [freezable, setFreezable] = useState(initial.freezable === true);
+  const [deadlineDay, setDeadlineDay] = useState<number | null>(initial.deadlineDay ?? null);
   const pickedCurrency = ownAccounts.find((account) => account.id === accountIds[0])?.currency;
   const currency = pickedCurrency ?? currencyChoice;
   const lostFilters = initial.categoryIds.length + initial.accountIds.length > 0 && existing && categoryIds.length + accountIds.length < initial.categoryIds.length + initial.accountIds.length;
   function save() {
     if (!user) return;
-    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount, currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed, freezable };
+    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount, currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed, freezable, deadlineDay: period === "monthly" ? deadlineDay : null };
     const error = budgetValidation(budget, financeAccounts);
     if (error) { message.error(error); return; }
     void saveFinanceBudget(user.uid, budget, financeAccounts).catch((reason: unknown) => message.error(reason instanceof Error ? reason.message : "Could not save the budget."));
@@ -246,6 +252,7 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       <Form.Item label="Labels" extra="Leave empty to ignore labels. Records with any of these labels count."><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
       <Form.Item label="Currency" required extra={pickedCurrency ? "Set by the accounts you picked." : undefined}><Select aria-label="Budget currency" showSearch value={currency} disabled={!!pickedCurrency} onChange={setCurrencyChoice} options={CURRENCIES.map((value) => ({ value, label: value }))} /></Form.Item>
       {period !== "daily" && <Form.Item label="Flexible timing" extra="Spend any time in the period; only going over the limit counts."><Switch aria-label="Flexible timing" checked={fixed} onChange={setFixed} /></Form.Item>}
+      {period === "monthly" && <Form.Item label="Deadline" extra="Optional. A day each month to have this budget wrapped up by. Months without that day use their last day."><Select aria-label="Budget deadline day" value={deadlineDay} onChange={(value) => setDeadlineDay(value ?? null)} allowClear placeholder="No deadline" options={Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: `Day ${index + 1}` }))} /></Form.Item>}
       <Form.Item label="Freeze in Jobless Mode" extra="For things you'd cut if you lost your income, like travel or dining out. While Jobless Mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in Jobless Mode" checked={freezable} onChange={setFreezable} /></Form.Item>
       <Form.Item label="Color" required><ColorPicker aria-label="Budget color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /></Form.Item>
       <Form.Item label="Icon" required style={{ marginBottom: 0 }}><FinanceIconPicker value={icon} color={color} onChange={setIcon} /></Form.Item>
@@ -518,7 +525,7 @@ export function FinanceBudgets() {
                 <Typography.Text strong style={{ color: "inherit", overflowWrap: "anywhere" }}>{budget.name}</Typography.Text>
                 <BudgetPills status={shownStatus(progress.status, budget.fixed)} frozen={state.frozen} freezable={budget.freezable === true} />
               </Flex>
-              <Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · <PaceText budget={budget} progress={progress} frozen={state.frozen} /></Typography.Text>
+              <Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · <PaceText budget={budget} progress={progress} date={viewDate} frozen={state.frozen} /></Typography.Text>
             </div>
           </Flex>
           <Flex align="center" gap={8} style={{ marginLeft: "auto" }}>
@@ -547,14 +554,12 @@ export function FinanceBudgets() {
             </div>
             {actions(budget)}
           </Flex>
-          <Flex align="baseline" justify="space-between" gap={8} wrap>
-            <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, budget.currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {limitOf(budget)}</span></span>
-            <BudgetPills status={shownStatus(progress.status, budget.fixed)} frozen={state.frozen} freezable={budget.freezable === true} />
-          </Flex>
+          <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, budget.currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {limitOf(budget)}</span></span>
+          <Flex><BudgetPills status={shownStatus(progress.status, budget.fixed)} frozen={state.frozen} freezable={budget.freezable === true} /></Flex>
           <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} recovery={recoveryMarker(progress)} solid />
           <Flex justify="space-between" align="start" gap={8} wrap>
             <PaceLine budget={budget} progress={progress} compact solid frozen={state.frozen} />
-            {budget.period !== "daily" && <Typography.Text style={{ fontSize: 12, ...muted }}>{progress.daysLeft} {progress.daysLeft === 1 ? "day" : "days"} left</Typography.Text>}
+            {budget.period !== "daily" && <Typography.Text style={{ fontSize: 12, ...muted }}><DaysLeft budget={budget} progress={progress} date={viewDate} /></Typography.Text>}
           </Flex>
         </Flex>
       </>
