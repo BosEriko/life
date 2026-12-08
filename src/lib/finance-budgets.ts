@@ -37,6 +37,11 @@ export function budgetPeriodBounds(period: BudgetPeriod, today: string, offset =
   return { start: `${year}-01-01`, end: `${year}-12-31` };
 }
 
+export function monthlyBudgetTotal(budgets: Pick<FinanceBudget, "period" | "currency" | "amountMinor" | "freezable">[], currency: string, jobLossMode: boolean) {
+  const monthly = budgets.filter((budget) => budget.period === "monthly" && budget.currency === currency);
+  return monthly.length ? monthly.reduce((sum, budget) => sum + effectiveBudget(budget, jobLossMode).amountMinor, 0) : null;
+}
+
 export function isFrozen(budget: Pick<FinanceBudget, "freezable">, jobLossMode: boolean) {
   return jobLossMode && budget.freezable === true;
 }

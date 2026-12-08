@@ -97,7 +97,7 @@ export function averageMonthlySpending(accounts: FinanceAccount[], records: Pick
   return monthlySpending(ids, records, period, today);
 }
 
-export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], goal: number, period: number, today: string) {
+export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], goal: number, period: number, today: string, monthlyBudgetOf: ((currency: string) => number | null) | null = null) {
   const counted = accounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics);
   if (counted.length === 0) return null;
   const currencyCounts = new Map<string, number>();
@@ -108,7 +108,11 @@ export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceR
   const balance = inCurrency.reduce((sum, account) => sum + account.balanceMinor, 0);
 
   const until = monthStart(today, 0);
-  const { average, monthsCovered } = monthlySpending(ids, records, period, today);
+  const spending = monthlySpending(ids, records, period, today);
+  const { monthsCovered } = spending;
+  const budget = monthlyBudgetOf ? monthlyBudgetOf(currency) : null;
+  const basis: "budget" | "average" = budget !== null ? "budget" : "average";
+  const average = budget ?? spending.average;
   const historyStart = monthStart(today, monthsCovered);
   const incomes = records.filter((record) => record.type === "income" && ids.has(record.accountId) && record.date >= historyStart && record.date < until);
   const averageIncome = Math.round(incomes.reduce((sum, record) => sum + record.amountMinor, 0) / monthsCovered);
@@ -120,7 +124,7 @@ export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceR
   const months = average > 0 ? Math.max(0, balance / average) : null;
   const shown = months === null ? null : months >= 10 ? Math.floor(months) : Math.floor(months * 10) / 10;
   const status: "good" | "fair" | "low" | "neutral" = months === null ? "neutral" : months >= goal ? "good" : months >= goal / 2 ? "fair" : "low";
-  return { currency, accountCount: inCurrency.length, balance, monthsCovered, average, averageIncome, history, months, shown, status, goal, period };
+  return { currency, accountCount: inCurrency.length, balance, monthsCovered, average, averageIncome, history, months, shown, status, goal, period, basis };
 }
 
 export type EmergencyFund = NonNullable<ReturnType<typeof emergencyFund>>;

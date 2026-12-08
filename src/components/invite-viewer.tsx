@@ -298,7 +298,7 @@ function FundDetails({ fund, today, isDark }: { fund: EmergencyFund; today: stri
       {chart.length > 0 && (
         <Card size="small" style={{ borderColor: token.colorBorderSecondary, borderRadius: token.borderRadiusLG }}>
           <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>Income vs spending by month</Typography.Text>
-          {fund.average > 0 && <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>Dashed line: average spending of {money(fund.average, fund.currency)}/month</Typography.Text>}
+          {fund.average > 0 && <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>Dashed line: {fund.basis === "budget" ? "monthly budget" : "average spending"} of {money(fund.average, fund.currency)}/month</Typography.Text>}
           <FinanceMonthChart
             data={chart}
             currency={fund.currency}

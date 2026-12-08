@@ -35,6 +35,7 @@ type HealthData = {
   financeLastRecalculatedAt: string | null;
   financeEmergencyFundMonths: number;
   financeEmergencyFundAverageMonths: number;
+  financeEmergencyFundUseBudget: boolean;
   financeCategories: FinanceCategory[];
   financeCategoriesSeeded: boolean;
   financeBudgets: FinanceBudget[];
@@ -69,6 +70,7 @@ const HealthDataContext = createContext<HealthData>({
   financeLastRecalculatedAt: null,
   financeEmergencyFundMonths: DEFAULT_EMERGENCY_FUND_MONTHS,
   financeEmergencyFundAverageMonths: DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS,
+  financeEmergencyFundUseBudget: true,
   financeCategories: DEFAULT_CATEGORIES,
   financeCategoriesSeeded: false,
   financeBudgets: [],
@@ -120,7 +122,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
   const [todoRecords, setTodoRecords] = useState<{ uid: string; rows: Todo[] } | null>(null);
   const [todoSettings, setTodoSettings] = useState<{ uid: string; lists: TodoList[] } | null>(null);
   const [todoFailure, setTodoFailure] = useState<string | null>(null);
-  const [financeAccountsState, setFinanceAccountsState] = useState<{ uid: string; rows: FinanceAccount[]; locked: boolean; lastRecalculatedAt: string | null; emergencyFundMonths: number; emergencyFundAverageMonths: number; categories: FinanceCategory[] | null; budgets: FinanceBudget[]; budgetsLocked: boolean; jobLossMode: boolean; labels: FinanceLabel[] } | null>(null);
+  const [financeAccountsState, setFinanceAccountsState] = useState<{ uid: string; rows: FinanceAccount[]; locked: boolean; lastRecalculatedAt: string | null; emergencyFundMonths: number; emergencyFundAverageMonths: number; emergencyFundUseBudget: boolean; categories: FinanceCategory[] | null; budgets: FinanceBudget[]; budgetsLocked: boolean; jobLossMode: boolean; labels: FinanceLabel[] } | null>(null);
   const [financeRecordsState, setFinanceRecordsState] = useState<{ uid: string; rows: FinanceRecord[] } | null>(null);
   const [financeFailure, setFinanceFailure] = useState<string | null>(null);
   const seen = useRef({
@@ -155,7 +157,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
     };
 
     const unsubscribers = [
-      watchFinanceAccounts(user.uid, (rows, settings) => setFinanceAccountsState({ uid: user.uid, rows, locked: settings.accountsLocked, lastRecalculatedAt: settings.lastRecalculatedAt, emergencyFundMonths: settings.emergencyFundMonths, emergencyFundAverageMonths: settings.emergencyFundAverageMonths, categories: settings.categories, budgets: settings.budgets, budgetsLocked: settings.budgetsLocked, jobLossMode: settings.budgetsJobLossMode, labels: settings.labels }), () => setFinanceFailure(user.uid)),
+      watchFinanceAccounts(user.uid, (rows, settings) => setFinanceAccountsState({ uid: user.uid, rows, locked: settings.accountsLocked, lastRecalculatedAt: settings.lastRecalculatedAt, emergencyFundMonths: settings.emergencyFundMonths, emergencyFundAverageMonths: settings.emergencyFundAverageMonths, emergencyFundUseBudget: settings.emergencyFundUseBudget, categories: settings.categories, budgets: settings.budgets, budgetsLocked: settings.budgetsLocked, jobLossMode: settings.budgetsJobLossMode, labels: settings.labels }), () => setFinanceFailure(user.uid)),
       watchFinanceRecords(user.uid, cutoff, (rows) => setFinanceRecordsState({ uid: user.uid, rows }), () => setFinanceFailure(user.uid)),
       watchTodos(user.uid, cutoff, (rows) => setTodoRecords({ uid: user.uid, rows }), () => setTodoFailure(user.uid)),
       watchTodoSettings(user.uid, (lists) => setTodoSettings({ uid: user.uid, lists }), () => setTodoFailure(user.uid)),
@@ -224,6 +226,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
       financeLastRecalculatedAt: financeAccountsState?.uid === user?.uid ? financeAccountsState?.lastRecalculatedAt ?? null : null,
       financeEmergencyFundMonths: financeAccountsState?.uid === user?.uid ? financeAccountsState?.emergencyFundMonths ?? DEFAULT_EMERGENCY_FUND_MONTHS : DEFAULT_EMERGENCY_FUND_MONTHS,
       financeEmergencyFundAverageMonths: financeAccountsState?.uid === user?.uid ? financeAccountsState?.emergencyFundAverageMonths ?? DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS : DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS,
+      financeEmergencyFundUseBudget: financeAccountsState?.uid === user?.uid ? financeAccountsState?.emergencyFundUseBudget ?? true : true,
       financeCategories: (financeAccountsState?.uid === user?.uid ? financeAccountsState?.categories : null) ?? DEFAULT_CATEGORIES,
       financeCategoriesSeeded: financeAccountsState?.uid === user?.uid && !!financeAccountsState?.categories,
       financeBudgets: financeAccountsState?.uid === user?.uid ? financeAccountsState?.budgets ?? [] : [],

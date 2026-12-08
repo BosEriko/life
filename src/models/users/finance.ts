@@ -96,8 +96,8 @@ export function recalculateFinanceAccounts(uid: string, records: FinanceRecord[]
   });
 }
 
-export function watchFinanceAccounts(uid: string, next: (accounts: FinanceAccount[], settings: { accountsLocked: boolean; budgetsLocked: boolean; budgetsJobLossMode: boolean; lastRecalculatedAt: string | null; emergencyFundMonths: number; emergencyFundAverageMonths: number; categories: FinanceCategory[] | null; budgets: FinanceBudget[]; labels: FinanceLabel[] }) => void, fail: (error: Error) => void) {
-  return onSnapshot(settingsRef(uid), (snapshot) => next(Object.values(snapshot.data()?.accounts ?? {}), { accountsLocked: snapshot.data()?.accountsLocked === true, budgetsLocked: snapshot.data()?.budgetsLocked === true, budgetsJobLossMode: snapshot.data()?.budgetsJobLossMode === true, lastRecalculatedAt: (snapshot.data()?.lastRecalculatedAt as string | undefined) ?? null, emergencyFundMonths: emergencyFundMonthsOrDefault(snapshot.data()?.emergencyFundMonths), emergencyFundAverageMonths: emergencyFundAverageMonthsOrDefault(snapshot.data()?.emergencyFundAverageMonths), categories: snapshot.data()?.categories ? Object.values(snapshot.data()!.categories as Record<string, FinanceCategory>) : null, budgets: Object.values((snapshot.data()?.budgets ?? {}) as Record<string, FinanceBudget>), labels: Object.values((snapshot.data()?.labels ?? {}) as Record<string, FinanceLabel>) }), fail);
+export function watchFinanceAccounts(uid: string, next: (accounts: FinanceAccount[], settings: { accountsLocked: boolean; budgetsLocked: boolean; budgetsJobLossMode: boolean; lastRecalculatedAt: string | null; emergencyFundMonths: number; emergencyFundAverageMonths: number; emergencyFundUseBudget: boolean; categories: FinanceCategory[] | null; budgets: FinanceBudget[]; labels: FinanceLabel[] }) => void, fail: (error: Error) => void) {
+  return onSnapshot(settingsRef(uid), (snapshot) => next(Object.values(snapshot.data()?.accounts ?? {}), { accountsLocked: snapshot.data()?.accountsLocked === true, budgetsLocked: snapshot.data()?.budgetsLocked === true, budgetsJobLossMode: snapshot.data()?.budgetsJobLossMode === true, lastRecalculatedAt: (snapshot.data()?.lastRecalculatedAt as string | undefined) ?? null, emergencyFundMonths: emergencyFundMonthsOrDefault(snapshot.data()?.emergencyFundMonths), emergencyFundAverageMonths: emergencyFundAverageMonthsOrDefault(snapshot.data()?.emergencyFundAverageMonths), emergencyFundUseBudget: snapshot.data()?.emergencyFundUseBudget !== false, categories: snapshot.data()?.categories ? Object.values(snapshot.data()!.categories as Record<string, FinanceCategory>) : null, budgets: Object.values((snapshot.data()?.budgets ?? {}) as Record<string, FinanceBudget>), labels: Object.values((snapshot.data()?.labels ?? {}) as Record<string, FinanceLabel>) }), fail);
 }
 
 const categoryMap = (categories: FinanceCategory[]) => Object.fromEntries(categories.map((category) => [category.id, category]));
@@ -182,6 +182,12 @@ export function setEmergencyFundMonths(uid: string, months: number) {
 export function setEmergencyFundAverageMonths(uid: string, months: number) {
   if (!EMERGENCY_FUND_AVERAGE_MONTHS.includes(months)) return Promise.reject(new Error("Choose a supported averaging period."));
   return setDoc(settingsRef(uid), { emergencyFundAverageMonths: months }, { merge: true });
+}
+
+export function setEmergencyFundBasis(uid: string, basis: "budget" | number) {
+  if (basis === "budget") return setDoc(settingsRef(uid), { emergencyFundUseBudget: true }, { merge: true });
+  if (!EMERGENCY_FUND_AVERAGE_MONTHS.includes(basis)) return Promise.reject(new Error("Choose a supported averaging period."));
+  return setDoc(settingsRef(uid), { emergencyFundUseBudget: false, emergencyFundAverageMonths: basis }, { merge: true });
 }
 
 export function mapFinanceRecord(snapshot: QueryDocumentSnapshot<DocumentData>): FinanceRecord {
