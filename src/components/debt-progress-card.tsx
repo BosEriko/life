@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Button, Card, Dropdown, Flex, Typography, theme } from "antd";
 import { DownOutlined, InfoCircleOutlined, InteractionOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
-import { accountTextColor, currencyDigits, debtProgress, money, type FinanceAccount, type FinanceRecord, FINANCE_STATUS_COLORS } from "@/lib/finance";
+import { accountTextColor, debtProgress, MINOR_UNITS, money, type FinanceAccount, type FinanceRecord, FINANCE_STATUS_COLORS } from "@/lib/finance";
+import { useHealthData } from "@/components/health-data-provider";
 import { Tip } from "@/components/tip";
 import { MeterBar, type MeterMark } from "@/components/meter-bar";
 
@@ -70,15 +71,15 @@ type Side = NonNullable<ReturnType<typeof debtProgress>>["owe"];
 
 export function DebtProgressCard({ accounts, records }: { accounts: FinanceAccount[]; records: FinanceRecord[] }) {
   const { token } = theme.useToken();
+  const { financeCurrency: currency } = useHealthData();
   const [months, setMonths] = useState(loadPayoffMonths);
   const [savedStart, setStart] = useState(loadPayoffStart);
   const start = savedStart >= thisMonth() ? savedStart : thisMonth();
   const startChoices = Array.from({ length: START_CHOICES }, (_, index) => dayjs().add(index, "month").format("YYYY-MM"));
   const progress = debtProgress(accounts, records);
   if (!progress || (progress.owe.total === 0 && progress.owed.total === 0)) return null;
-  const { currency } = progress;
   const color = progressColor((progress.owe.total > 0 ? progress.owe.progress : progress.owed.progress) ?? 0);
-  const formula = `Only people who aren't hidden, in ${currency}${progress.otherCurrencies ? ` (${progress.otherCurrencies} in other currencies left out)` : ""}. Paid is everything you've repaid them; collected is everything they've paid you back. The rest is what's still open. The monthly amount splits what's left evenly over the months you pick, rounded up.`;
+  const formula = `Only people who aren't hidden. Paid is everything you've repaid them; collected is everything they've paid you back. The rest is what's still open. The monthly amount splits what's left evenly over the months you pick, rounded up.`;
   const pillStyle = { color: "inherit", fontWeight: 600, background: "rgba(0, 0, 0, 0.22)", borderRadius: 999, paddingInline: 10 };
   const choose = (value: number) => { setMonths(value); savePayoffMonths(value); };
   const chooseStart = (value: string) => { setStart(value); savePayoffStart(value); };
@@ -129,7 +130,7 @@ function planMarks(side: Side, months: number, start: string, monthly: number, c
 
 function Meter({ title, done, plan, side, currency, months, start }: { title: string; done: string; plan: string; side: Side; currency: string; months: number; start: string }) {
   const percent = Math.round((side.progress ?? 0) * 100);
-  const unit = 10 ** currencyDigits(currency);
+  const unit = MINOR_UNITS;
   const monthly = Math.ceil(side.remaining / months / unit) * unit;
   return (
     <div style={{ minWidth: 0 }}>

@@ -25,7 +25,7 @@ import { FinanceEntryRow } from "@/components/finance-entry-row";
 import { LabelMultiSelect, LabelTags } from "@/components/finance-label-select";
 import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-labels";
 import { FinanceRecordModal, accountOption } from "@/components/finance-record-modal";
-import { accountTextColor, averageMonthlySpending, CURRENCIES, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, currencyDigits, isDebtAccount, money, sortAccounts, toMinor, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
+import { accountTextColor, averageMonthlySpending, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, isDebtAccount, MINOR_UNITS, money, sortAccounts, toMinor, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { categoryPath, mainCategory, resolveCategory, type FinanceCategory } from "@/lib/finance-categories";
 import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetDaysLeft, budgetValidation, effectiveBudget, isFrozen, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
 import { mergeById } from "@/lib/merge-records";
@@ -75,18 +75,13 @@ function budgetSummary(budget: FinanceBudget, categories: FinanceCategory[], acc
   return [list(names, "All categories"), list(accountNames, "All accounts"), ...(recordLabels(labels, budget.labels).length ? [list(recordLabels(labels, budget.labels).map((label) => label.name), "")] : [])].join(" · ");
 }
 
-function defaultCurrencyOf(accounts: FinanceAccount[]) {
-  const counts = new Map<string, number>();
-  for (const account of accounts) counts.set(account.currency, (counts.get(account.currency) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "PHP";
-}
-
 function PaceText({ budget, progress, date, frozen = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; date: string; frozen?: boolean }) {
+  const { financeCurrency: currency } = useHealthData();
   if (frozen && progress.leftMinor >= 0) return <>Frozen · no spending planned</>;
-  if (progress.leftMinor < 0) return <>Over by {money(-progress.leftMinor, budget.currency)}</>;
+  if (progress.leftMinor < 0) return <>Over by {money(-progress.leftMinor, currency)}</>;
   if (progress.leftMinor === 0) return <>No budget left</>;
-  if (budget.period === "daily") return <>{money(progress.leftMinor, budget.currency)} left today</>;
-  return <>{money(progress.dailyAllowanceMinor, budget.currency)}/day · <DaysLeft budget={budget} progress={progress} date={date} /></>;
+  if (budget.period === "daily") return <>{money(progress.leftMinor, currency)} left today</>;
+  return <>{money(progress.dailyAllowanceMinor, currency)}/day · <DaysLeft budget={budget} progress={progress} date={date} /></>;
 }
 
 function DaysLeft({ budget, progress, date }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; date: string }) {
@@ -193,18 +188,19 @@ function BudgetPills({ status, frozen, freezable }: { status: ShownStatus; froze
 }
 
 function PaceLine({ budget, progress, compact = false, solid = false, frozen = false }: { budget: FinanceBudget; progress: ReturnType<typeof budgetProgress>; compact?: boolean; solid?: boolean; frozen?: boolean }) {
+  const { financeCurrency: currency } = useHealthData();
   const fontSize = compact ? 12 : 13;
   const muted = solid ? { color: "inherit" } : {};
   const type = solid ? undefined : "secondary" as const;
   if (frozen && progress.leftMinor >= 0) return <Typography.Text type={type} style={{ fontSize, ...muted }}>Frozen · no spending planned</Typography.Text>;
-  if (progress.past) return <Typography.Text type={type} style={{ fontSize, ...muted }}>{progress.leftMinor >= 0 ? `Finished ${money(progress.leftMinor, budget.currency)} under` : `Went ${money(-progress.leftMinor, budget.currency)} over`}</Typography.Text>;
-  if (progress.leftMinor < 0) return <Typography.Text type={solid ? undefined : "danger"} strong={solid} style={{ fontSize, ...(solid ? { color: "inherit" } : {}) }}>Over by {money(-progress.leftMinor, budget.currency)}</Typography.Text>;
+  if (progress.past) return <Typography.Text type={type} style={{ fontSize, ...muted }}>{progress.leftMinor >= 0 ? `Finished ${money(progress.leftMinor, currency)} under` : `Went ${money(-progress.leftMinor, currency)} over`}</Typography.Text>;
+  if (progress.leftMinor < 0) return <Typography.Text type={solid ? undefined : "danger"} strong={solid} style={{ fontSize, ...(solid ? { color: "inherit" } : {}) }}>Over by {money(-progress.leftMinor, currency)}</Typography.Text>;
   if (progress.leftMinor === 0) return <Typography.Text type={type} style={{ fontSize, ...muted }}>No budget left</Typography.Text>;
-  const allowance = budget.period === "daily" ? `${money(progress.leftMinor, budget.currency)} left today` : `${money(progress.dailyAllowanceMinor, budget.currency)}/day for the next ${progress.daysLeft} ${progress.daysLeft === 1 ? "day" : "days"}`;
+  const allowance = budget.period === "daily" ? `${money(progress.leftMinor, currency)} left today` : `${money(progress.dailyAllowanceMinor, currency)}/day for the next ${progress.daysLeft} ${progress.daysLeft === 1 ? "day" : "days"}`;
   return (
     <Flex vertical gap={2}>
       <Typography.Text strong style={{ fontSize, ...(solid ? { color: "inherit" } : {}) }}>{allowance}</Typography.Text>
-      {progress.paced && <Typography.Text type={type} style={{ fontSize: 12, ...muted }}>On pace for {money(progress.projectedMinor, budget.currency)}{progress.early ? " · early estimate" : ""}</Typography.Text>}
+      {progress.paced && <Typography.Text type={type} style={{ fontSize: 12, ...muted }}>On pace for {money(progress.projectedMinor, currency)}{progress.early ? " · early estimate" : ""}</Typography.Text>}
     </Flex>
   );
 }
@@ -212,27 +208,24 @@ function PaceLine({ budget, progress, compact = false, solid = false, frozen = f
 function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: () => void }) {
   const { user } = useAuth();
   const { message } = App.useApp();
-  const { financeAccounts, financeBudgets } = useHealthData();
+  const { financeAccounts, financeBudgets, financeCurrency: currency } = useHealthData();
   const existing = financeBudgets.some((budget) => budget.id === initial.id);
   const ownAccounts = sortAccounts(financeAccounts.filter((account) => !account.deletedAt && !isDebtAccount(account)));
   const [name, setName] = useState(initial.name);
   const [color, setColor] = useState(initial.color);
   const [icon, setIcon] = useState(initial.icon);
-  const [amount, setAmount] = useState<number | null>(initial.amountMinor ? initial.amountMinor / 10 ** currencyDigits(initial.currency) : null);
+  const [amount, setAmount] = useState<number | null>(initial.amountMinor ? initial.amountMinor / MINOR_UNITS : null);
   const [period, setPeriod] = useState<BudgetPeriod>(initial.period);
   const [categoryIds, setCategoryIds] = useState(initial.categoryIds);
   const [accountIds, setAccountIds] = useState(initial.accountIds.filter((id) => ownAccounts.some((account) => account.id === id)));
   const [labels, setLabels] = useState(initial.labels);
-  const [currencyChoice, setCurrencyChoice] = useState(initial.currency);
   const [fixed, setFixed] = useState(initial.fixed);
   const [freezable, setFreezable] = useState(initial.freezable === true);
   const [deadlineDay, setDeadlineDay] = useState<number | null>(initial.deadlineDay ?? null);
-  const pickedCurrency = ownAccounts.find((account) => account.id === accountIds[0])?.currency;
-  const currency = pickedCurrency ?? currencyChoice;
   const lostFilters = initial.categoryIds.length + initial.accountIds.length > 0 && existing && categoryIds.length + accountIds.length < initial.categoryIds.length + initial.accountIds.length;
   function save() {
     if (!user) return;
-    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount, currency), currency, period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed, freezable, deadlineDay: period === "monthly" ? deadlineDay : null };
+    const budget: FinanceBudget = { ...initial, name, color, icon, amountMinor: amount === null ? NaN : toMinor(amount), period, categoryIds, accountIds, labels, fixed: period !== "daily" && fixed, freezable, deadlineDay: period === "monthly" ? deadlineDay : null };
     const error = budgetValidation(budget, financeAccounts);
     if (error) { message.error(error); return; }
     void saveFinanceBudget(user.uid, budget, financeAccounts).catch((reason: unknown) => message.error(reason instanceof Error ? reason.message : "Could not save the budget."));
@@ -244,13 +237,12 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       {lostFilters && <Alert type="warning" showIcon title="Some categories or accounts in this budget were deleted and have been removed." style={{ marginBottom: 16 }} />}
       <Form.Item label="Name" required><Input aria-label="Budget name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus prefix={<CategoryBadge category={{ color, icon }} />} /></Form.Item>
       <Form.Item label="Period" required><Segmented block value={period} onChange={(value) => setPeriod(value as BudgetPeriod)} options={BUDGET_PERIODS.map((value) => ({ value, label: BUDGET_PERIOD_LABELS[value] }))} /></Form.Item>
-      <Form.Item label="Amount" required><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={currencyDigits(currency)} style={{ width: "100%" }} suffix={currency} /></Form.Item>
+      <Form.Item label="Amount" required><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={2} style={{ width: "100%" }} suffix={currency} /></Form.Item>
       <Form.Item label="Categories" extra="Leave empty to count every category. Picking a main category includes its subcategories."><CategoryMultiSelect ariaLabel="Budget categories" value={categoryIds} onChange={setCategoryIds} placeholder="All categories" /></Form.Item>
       <Form.Item label="Accounts" extra={accountIds.length ? "Only these accounts count." : "Leave empty to count every account included in statistics."}>
-        <Select mode="multiple" aria-label="Budget accounts" value={accountIds} onChange={setAccountIds} placeholder="All accounts" allowClear optionFilterProp="search" options={ownAccounts.filter((account) => !pickedCurrency || account.currency === pickedCurrency).map((account) => ({ value: account.id, search: account.name, label: accountOption(account) }))} />
+        <Select mode="multiple" aria-label="Budget accounts" value={accountIds} onChange={setAccountIds} placeholder="All accounts" allowClear optionFilterProp="search" options={ownAccounts.map((account) => ({ value: account.id, search: account.name, label: accountOption(account) }))} />
       </Form.Item>
       <Form.Item label="Labels" extra="Leave empty to ignore labels. Records with any of these labels count."><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
-      <Form.Item label="Currency" required extra={pickedCurrency ? "Set by the accounts you picked." : undefined}><Select aria-label="Budget currency" showSearch value={currency} disabled={!!pickedCurrency} onChange={setCurrencyChoice} options={CURRENCIES.map((value) => ({ value, label: value }))} /></Form.Item>
       {period !== "daily" && <Form.Item label="Flexible timing" extra="Spend any time in the period; only going over the limit counts."><Switch aria-label="Flexible timing" checked={fixed} onChange={setFixed} /></Form.Item>}
       {period === "monthly" && <Form.Item label="Deadline" extra="Optional. A day each month to have this budget wrapped up by. Months without that day use their last day."><Select aria-label="Budget deadline day" value={deadlineDay} onChange={(value) => setDeadlineDay(value ?? null)} allowClear placeholder="No deadline" options={Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: `Day ${index + 1}` }))} /></Form.Item>}
       <Form.Item label="Freeze in Jobless Mode" extra="For things you'd cut if you lost your income, like travel or dining out. While Jobless Mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in Jobless Mode" checked={freezable} onChange={setFreezable} /></Form.Item>
@@ -264,7 +256,7 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
   const { token } = theme.useToken();
   const isDark = useIsDark();
   const statusColor = useStatusColor();
-  const { financeRecords, financeJobLossMode, cutoff } = useHealthData();
+  const { financeRecords, financeJobLossMode, financeCurrency: currency, cutoff } = useHealthData();
   const frozen = isFrozen(saved, financeJobLossMode);
   const budget = effectiveBudget(saved, financeJobLossMode);
   const scope = useBudgetScope();
@@ -275,8 +267,8 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
   const history = useFinanceHistory(needHistory, cutoff);
   const records = budgetRecords(budget, mergeById(financeRecords, needHistory ? history.rows : []), start, end, scope).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id));
   const spent = records.reduce((sum, record) => sum + record.amountMinor, 0);
-  const progress = budgetProgress(budget, spent, start, end, today, 10 ** currencyDigits(budget.currency));
-  const scale = 10 ** currencyDigits(budget.currency);
+  const progress = budgetProgress(budget, spent, start, end, today, MINOR_UNITS);
+  const scale = MINOR_UNITS;
   const chartEnd = progress.current ? today : end;
   const chart: { label: string; value: number; series: string }[] = [];
   if (budget.period !== "daily") {
@@ -303,7 +295,7 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
         <Button type="text" icon={<RightOutlined />} aria-label="Next period" disabled={end >= today} onClick={() => setOffset(offset + 1)} />
       </Flex>
       <Flex align="baseline" justify="space-between" gap={8} wrap style={{ marginBottom: 8 }}>
-        <Typography.Text style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(spent, budget.currency)} <Typography.Text type="secondary" style={{ fontSize: 14, fontWeight: 400 }}>of {frozen ? <><s>{money(saved.amountMinor, budget.currency)}</s> {money(0, budget.currency)}</> : money(budget.amountMinor, budget.currency)}</Typography.Text></Typography.Text>
+        <Typography.Text style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(spent, currency)} <Typography.Text type="secondary" style={{ fontSize: 14, fontWeight: 400 }}>of {frozen ? <><s>{money(saved.amountMinor, currency)}</s> {money(0, currency)}</> : money(budget.amountMinor, currency)}</Typography.Text></Typography.Text>
         <Flex gap={6} wrap>
           {(!frozen || progress.status === "over") && (() => { const status = shownStatus(progress.status, saved.fixed); return <Tag className="status-tag" color={statusColor(status)} icon={status === "over" ? <WarningOutlined /> : status === "at-risk" ? <ExclamationCircleOutlined /> : status === "flexible" ? <ClockCircleOutlined /> : <CheckCircleOutlined />} style={{ marginInlineEnd: 0 }}>{STATUS_LABELS[status]}</Tag>; })()}
           {frozen && <Tag className="status-tag" icon={<SnowflakeIcon />} style={{ marginInlineEnd: 0 }}>Frozen</Tag>}
@@ -314,7 +306,7 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
         <PaceLine budget={budget} progress={progress} frozen={frozen} />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{records.length} {records.length === 1 ? "record" : "records"}{needHistory && !history.ready && !history.error ? " · loading older records…" : ""}</Typography.Text>
       </Flex>
-      {chart.length > 0 && records.length > 0 && <div style={{ marginBottom: 16 }}><BudgetPaceChart data={chart} currency={budget.currency} colors={[budget.color, token.colorTextTertiary, statusColor(progress.status)]} isDark={isDark} /></div>}
+      {chart.length > 0 && records.length > 0 && <div style={{ marginBottom: 16 }}><BudgetPaceChart data={chart} currency={currency} colors={[budget.color, token.colorTextTertiary, statusColor(progress.status)]} isDark={isDark} /></div>}
       {needHistory && history.error && <Alert type="warning" title="Older records could not be loaded." action={<Button size="small" onClick={history.refresh}>Retry</Button>} style={{ marginBottom: 16 }} />}
       <RecordList records={records} onChanged={history.refresh} />
     </AppModal>
@@ -325,7 +317,7 @@ function RecordList({ records, onChanged }: { records: FinanceRecord[]; onChange
   const { user } = useAuth();
   const { message } = App.useApp();
   const { token } = theme.useToken();
-  const { financeCategories, financeAccounts } = useHealthData();
+  const { financeCategories, financeAccounts, financeCurrency: currency } = useHealthData();
   const [editing, setEditing] = useState<FinanceRecord | null>(null);
   const accountNames = new Map(financeAccounts.map((account) => [account.id, account.name]));
   function remove(record: FinanceRecord) {
@@ -343,7 +335,7 @@ function RecordList({ records, onChanged }: { records: FinanceRecord[]; onChange
             icon={<CategoryBadge category={category} size={20} />}
             title={categoryPath(financeCategories, category)}
             meta={`${accountNames.get(record.accountId) ?? "Unknown account"} · ${dayjs(record.occurredAt).format("MMM D, YYYY · h:mm A")}`}
-            amount={`−${money(record.amountMinor, record.currency)}`}
+            amount={`−${money(record.amountMinor, currency)}`}
             amountColor={token.colorError}
             actions={<>
               <Button type="text" size="small" icon={<EditOutlined />} aria-label="Edit record" onClick={() => setEditing(record)} />
@@ -415,7 +407,7 @@ export function FinanceBudgets() {
   const { token } = theme.useToken();
   const screens = Grid.useBreakpoint();
   const statusColor = useStatusColor();
-  const { financeAccounts, financeRecords, financeCategories, financeBudgets, financeBudgetsLocked: locked, financeJobLossMode: jobLossMode, financeEmergencyFundAverageMonths: averageMonths, financeLabels, financeReady, financeError, cutoff } = useHealthData();
+  const { financeAccounts, financeRecords, financeCategories, financeBudgets, financeBudgetsLocked: locked, financeJobLossMode: jobLossMode, financeEmergencyFundAverageMonths: averageMonths, financeLabels, financeCurrency: currency, financeReady, financeError, cutoff } = useHealthData();
   const scope = useBudgetScope();
   const [editing, setEditing] = useState<FinanceBudget | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -423,7 +415,7 @@ export function FinanceBudgets() {
   const [statusChoice, setStatusChoice] = useState<"on-track" | "at-risk" | "over" | "flexible" | null>(null);
   const [view, setView] = useState<"cards" | "list">(loadView);
   const [bar, setBar] = useState<"budget" | "spending">(loadBar);
-  const [totalChoice, setTotalChoice] = useState<string | null>(null);
+  const [totalChoice, setTotalChoice] = useState<BudgetPeriod | null>(null);
   const [periodOffset, setPeriodOffset] = useState(0);
   const [outsideOpen, setOutsideOpen] = useState(false);
   const today = todayKey();
@@ -431,14 +423,12 @@ export function FinanceBudgets() {
   const budgets = [...financeBudgets].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   const byId = new Map(budgets.map((budget) => [budget.id, budget]));
   const disabled = !financeReady || financeError;
-  const groups = new Map<string, FinanceBudget[]>();
-  for (const budget of [...budgets].sort((a, b) => BUDGET_PERIODS.indexOf(a.period) - BUDGET_PERIODS.indexOf(b.period) || a.currency.localeCompare(b.currency))) {
-    const key = `${budget.period}|${budget.currency}`;
-    groups.set(key, [...(groups.get(key) ?? []), budget]);
+  const groups = new Map<BudgetPeriod, FinanceBudget[]>();
+  for (const budget of [...budgets].sort((a, b) => BUDGET_PERIODS.indexOf(a.period) - BUDGET_PERIODS.indexOf(b.period))) {
+    groups.set(budget.period, [...(groups.get(budget.period) ?? []), budget]);
   }
   const groupKeys = [...groups.keys()];
-  const multipleCurrencies = new Set(budgets.map((budget) => budget.currency)).size > 1;
-  const totalKey = totalChoice && groups.has(totalChoice) ? totalChoice : groupKeys.find((key) => key.startsWith("monthly|")) ?? groupKeys[0];
+  const totalKey = totalChoice && groups.has(totalChoice) ? totalChoice : groups.has("monthly") ? "monthly" : groupKeys[0];
   const totalBudgets = totalKey ? groups.get(totalKey)! : [];
   const totalPeriod = totalBudgets[0]?.period ?? "monthly";
   const periodUnit = PERIOD_UNITS[totalPeriod];
@@ -452,7 +442,7 @@ export function FinanceBudgets() {
   const progressOf = (budget: FinanceBudget) => {
     const { start, end } = budgetPeriodBounds(budget.period, viewDate);
     const spent = budgetRecords(budget, viewRecords, start, end, scope).reduce((sum, record) => sum + record.amountMinor, 0);
-    return { spent, start, end, frozen: isFrozen(budget, jobLossMode), progress: budgetProgress(effectiveBudget(budget, jobLossMode), spent, start, end, today, 10 ** currencyDigits(budget.currency)) };
+    return { spent, start, end, frozen: isFrozen(budget, jobLossMode), progress: budgetProgress(effectiveBudget(budget, jobLossMode), spent, start, end, today, MINOR_UNITS) };
   };
   const freezableCount = budgets.filter((budget) => budget.freezable === true).length;
   const toggleJobLossMode = (on: boolean) => {
@@ -460,34 +450,31 @@ export function FinanceBudgets() {
     void setFinanceJobLossMode(user.uid, on).catch(() => message.error("Could not update Jobless Mode."));
   };
   const states = new Map(budgets.map((budget) => [budget.id, progressOf(budget)]));
-  const totalCurrency = totalBudgets[0]?.currency ?? defaultCurrencyOf(ownAccounts);
   const totalBounds = budgetPeriodBounds(totalPeriod, viewDate);
   const totalAmount = totalBudgets.reduce((sum, budget) => sum + effectiveBudget(budget, jobLossMode).amountMinor, 0);
   const totalSpent = totalBudgets.reduce((sum, budget) => sum + (states.get(budget.id)?.spent ?? 0), 0);
-  const totalProgress = budgetProgress({ amountMinor: totalAmount, period: totalPeriod, fixed: totalBudgets.every((budget) => budget.fixed) }, totalSpent, totalBounds.start, totalBounds.end, today, 10 ** currencyDigits(totalCurrency));
-  const totalBudget = { ...(totalBudgets[0] ?? {}), amountMinor: totalAmount, currency: totalCurrency, period: totalPeriod } as FinanceBudget;
-  const statisticsIds = new Set(financeAccounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics && account.currency === totalCurrency).map((account) => account.id));
-  const periodExpenses = viewRecords.filter((record) => record.type === "expense" && record.currency === totalCurrency && statisticsIds.has(record.accountId) && record.date >= totalBounds.start && record.date <= totalBounds.end);
+  const totalProgress = budgetProgress({ amountMinor: totalAmount, period: totalPeriod, fixed: totalBudgets.every((budget) => budget.fixed) }, totalSpent, totalBounds.start, totalBounds.end, today, MINOR_UNITS);
+  const totalBudget = { ...(totalBudgets[0] ?? {}), amountMinor: totalAmount, period: totalPeriod } as FinanceBudget;
+  const statisticsIds = new Set(financeAccounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics).map((account) => account.id));
+  const periodExpenses = viewRecords.filter((record) => record.type === "expense" && statisticsIds.has(record.accountId) && record.date >= totalBounds.start && record.date <= totalBounds.end);
   const monthTotal = periodExpenses.reduce((sum, record) => sum + record.amountMinor, 0);
   const outsideRecords = periodExpenses.filter((record) => !totalBudgets.some((budget) => budgetMatches(budget, record, scope))).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id));
   const outsideSpent = outsideRecords.reduce((sum, record) => sum + record.amountMinor, 0);
-  const totalAverage = averageMonthlySpending(financeAccounts, financeRecords, totalCurrency, averageMonths, today);
+  const totalAverage = averageMonthlySpending(financeAccounts, financeRecords, averageMonths, today);
   const spendingAvailable = totalPeriod === "monthly";
   const spendingView = spendingAvailable && bar === "spending";
   const chooseAverage = (months: number) => {
     if (user) void setEmergencyFundAverageMonths(user.uid, months).catch(() => message.error("Could not save your averaging period."));
   };
-  const groupLabel = (key: string) => { const [period, currency] = key.split("|"); return `${BUDGET_PERIOD_LABELS[period as BudgetPeriod] ?? ""}${multipleCurrencies && currency ? ` ${currency}` : ""}`; };
   const TotalIcon = totalProgress.status === "over" ? WarningOutlined : totalProgress.status === "at-risk" ? ExclamationCircleOutlined : CheckCircleOutlined;
   const pillStyle = { color: "inherit", fontWeight: 600, background: "rgba(0, 0, 0, 0.22)", borderRadius: 999, paddingInline: 10 };
-  const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets in ${totalCurrency}. A record that fits more than one budget is counted in each.${spendingView ? ` Outside budgets is spending this month that isn't in any of these budgets. Average spending is all your ${totalCurrency} spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
+  const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets. A record that fits more than one budget is counted in each.${spendingView ? ` Outside budgets is spending this month that isn't in any of these budgets. Average spending is all your spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
   const counts = { "on-track": 0, "at-risk": 0, over: 0, flexible: 0 };
   const listedStatus = (budget: FinanceBudget): keyof typeof counts | null => { const status = states.get(budget.id)?.progress.status; if (!status || status === "under") return null; return budget.fixed && status === "on-track" ? "flexible" : status; };
   for (const budget of budgets) { const status = listedStatus(budget); if (status) counts[status] += 1; }
   const statusFilter = statusChoice && counts[statusChoice] ? statusChoice : null;
   const visibleIds = budgets.filter((budget) => !statusFilter || listedStatus(budget) === statusFilter).map((budget) => budget.id);
-  const defaultCurrency = defaultCurrencyOf(ownAccounts);
-  const blank = (): FinanceBudget => ({ id: crypto.randomUUID(), name: "", color: "#F44336", icon: "utensils", amountMinor: 0, currency: defaultCurrency, period: "monthly", categoryIds: [], accountIds: [], labels: [], fixed: false, order: budgets.reduce((max, budget) => Math.max(max, budget.order + 1), 0) });
+  const blank = (): FinanceBudget => ({ id: crypto.randomUUID(), name: "", color: "#F44336", icon: "utensils", amountMinor: 0, period: "monthly", categoryIds: [], accountIds: [], labels: [], fixed: false, order: budgets.reduce((max, budget) => Math.max(max, budget.order + 1), 0) });
   const remove = (budget: FinanceBudget) => {
     if (!user) return;
     void deleteFinanceBudget(user.uid, budget.id).catch(() => message.error("Could not delete the budget."));
@@ -506,7 +493,7 @@ export function FinanceBudgets() {
   );
 
   const muted = { color: "inherit" };
-  const limitOf = (budget: FinanceBudget) => states.get(budget.id)?.frozen ? <><s>{money(budget.amountMinor, budget.currency)}</s> {money(0, budget.currency)}</> : money(budget.amountMinor, budget.currency);
+  const limitOf = (budget: FinanceBudget) => states.get(budget.id)?.frozen ? <><s>{money(budget.amountMinor, currency)}</s> {money(0, currency)}</> : money(budget.amountMinor, currency);
   const surface = (budget: FinanceBudget): CSSProperties => {
     const fill = surfaceColor(budget.color);
     return { position: "relative", overflow: "hidden", background: fill, borderColor: fill, color: accountTextColor(fill), cursor: "pointer" };
@@ -529,7 +516,7 @@ export function FinanceBudgets() {
             </div>
           </Flex>
           <Flex align="center" gap={8} style={{ marginLeft: "auto" }}>
-            <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}><strong>{money(state.spent, budget.currency)}</strong> <span style={{ fontSize: 12, }}>/ {limitOf(budget)}</span></span>
+            <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}><strong>{money(state.spent, currency)}</strong> <span style={{ fontSize: 12, }}>/ {limitOf(budget)}</span></span>
             {actions(budget)}
           </Flex>
         </Flex>
@@ -550,11 +537,11 @@ export function FinanceBudgets() {
             <CategoryGlyph icon={budget.icon} style={{ fontSize: 18, marginTop: 2, opacity: 0.9, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <Typography.Text strong style={{ display: "block", color: "inherit", overflowWrap: "anywhere" }}>{budget.name}</Typography.Text>
-              <Tip title={budgetSummary(budget, financeCategories, financeAccounts, financeLabels)}><Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]} · {budget.currency}</Typography.Text></Tip>
+              <Tip title={budgetSummary(budget, financeCategories, financeAccounts, financeLabels)}><Typography.Text style={{ fontSize: 12, overflowWrap: "anywhere", ...muted }}>{BUDGET_PERIOD_LABELS[budget.period]}</Typography.Text></Tip>
             </div>
             {actions(budget)}
           </Flex>
-          <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, budget.currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {limitOf(budget)}</span></span>
+          <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(state.spent, currency)} <span style={{ fontSize: 13, fontWeight: 400 }}>of {limitOf(budget)}</span></span>
           <Flex><BudgetPills status={shownStatus(progress.status, budget.fixed)} frozen={state.frozen} freezable={budget.freezable === true} /></Flex>
           <ProgressBar ratio={progress.ratio} expected={progress.paced ? progress.elapsed / progress.total : undefined} recovery={recoveryMarker(progress)} solid />
           <Flex justify="space-between" align="start" gap={8} wrap>
@@ -587,7 +574,7 @@ export function FinanceBudgets() {
           <div style={{ position: "relative" }}>
             <Flex align="center" justify="space-between" gap={8} wrap>
               <Flex align="center" gap={10} wrap>
-                <Typography.Text strong style={{ color: "inherit" }}>{BUDGET_PERIOD_LABELS[totalPeriod]} budgets{multipleCurrencies ? ` · ${totalCurrency}` : ""}</Typography.Text>
+                <Typography.Text strong style={{ color: "inherit" }}>{BUDGET_PERIOD_LABELS[totalPeriod]} budgets</Typography.Text>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 10px", borderRadius: 999, background: "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600 }}><TotalIcon aria-hidden />{STATUS_LABELS[totalProgress.status]}</span>
                 <Tip title={totalFormula} placement="bottom">
                   <InfoCircleOutlined aria-label={totalFormula} style={{ opacity: 0.85, cursor: "help" }} />
@@ -600,9 +587,9 @@ export function FinanceBudgets() {
                   </Button>
                 </Dropdown>}
                 {spendingAvailable && <Segmented size="small" className="solid-surface-segmented" aria-label="Bar view" value={bar} onChange={(value) => { setBar(value as "budget" | "spending"); saveBar(value as "budget" | "spending"); }} options={[{ value: "budget", label: "Budget", icon: <WalletOutlined /> }, { value: "spending", label: "Spending", icon: <LineChartOutlined /> }]} />}
-                {groupKeys.length > 1 && <Dropdown trigger={["click"]} menu={{ items: groupKeys.map((key) => ({ key, label: groupLabel(key) })), selectable: true, selectedKeys: totalKey ? [totalKey] : [], onClick: ({ key }) => { setTotalChoice(key); setPeriodOffset(0); } }}>
-                  <Button type="text" size="small" aria-label={`Showing ${groupLabel(totalKey ?? "")} budgets. Change`} style={pillStyle}>
-                    {groupLabel(totalKey ?? "")} <DownOutlined style={{ fontSize: 10 }} />
+                {groupKeys.length > 1 && <Dropdown trigger={["click"]} menu={{ items: groupKeys.map((key) => ({ key, label: BUDGET_PERIOD_LABELS[key] })), selectable: true, selectedKeys: totalKey ? [totalKey] : [], onClick: ({ key }) => { setTotalChoice(key as BudgetPeriod); setPeriodOffset(0); } }}>
+                  <Button type="text" size="small" aria-label={`Showing ${BUDGET_PERIOD_LABELS[totalPeriod]} budgets. Change`} style={pillStyle}>
+                    {BUDGET_PERIOD_LABELS[totalPeriod]} <DownOutlined style={{ fontSize: 10 }} />
                   </Button>
                 </Dropdown>}
               </Flex>
@@ -612,15 +599,15 @@ export function FinanceBudgets() {
               {needHistory && !history.ready && !history.error && <span style={{ opacity: 0.85 }}>· Loading older records…</span>}
             </Flex>
             <Flex gap={32} wrap style={{ marginTop: 14 }}>
-              <TotalStat icon={<ShoppingOutlined />} label="Spent" value={money(totalSpent, totalCurrency)} />
-              <TotalStat icon={<WalletOutlined />} label="Budget" value={money(totalAmount, totalCurrency)} />
-              <TotalStat icon={<FieldTimeOutlined />} label={totalProgress.leftMinor < 0 ? "Over by" : "Left"} value={money(Math.abs(totalProgress.leftMinor), totalCurrency)} />
-              {spendingView && <TotalStat icon={<InboxOutlined />} label="Outside budgets" value={money(outsideSpent, totalCurrency)} action={<ViewButton label="View spending that isn't counted in any of these budgets" onClick={() => setOutsideOpen(true)} />} />}
-              {spendingView && <TotalStat icon={<LineChartOutlined />} label="Average spending" value={totalAverage.hasExpenses ? `${money(totalAverage.average, totalCurrency)}/month` : "Not enough history"} />}
+              <TotalStat icon={<ShoppingOutlined />} label="Spent" value={money(totalSpent, currency)} />
+              <TotalStat icon={<WalletOutlined />} label="Budget" value={money(totalAmount, currency)} />
+              <TotalStat icon={<FieldTimeOutlined />} label={totalProgress.leftMinor < 0 ? "Over by" : "Left"} value={money(Math.abs(totalProgress.leftMinor), currency)} />
+              {spendingView && <TotalStat icon={<InboxOutlined />} label="Outside budgets" value={money(outsideSpent, currency)} action={<ViewButton label="View spending that isn't counted in any of these budgets" onClick={() => setOutsideOpen(true)} />} />}
+              {spendingView && <TotalStat icon={<LineChartOutlined />} label="Average spending" value={totalAverage.hasExpenses ? `${money(totalAverage.average, currency)}/month` : "Not enough history"} />}
             </Flex>
             <div style={{ marginTop: 18 }}>
               {spendingView
-                ? <AverageBar spent={totalSpent} outside={outsideSpent} monthTotal={monthTotal} currency={totalCurrency} budget={totalAmount} average={totalAverage.average} expected={totalProgress.paced ? totalProgress.expectedMinor : undefined} />
+                ? <AverageBar spent={totalSpent} outside={outsideSpent} monthTotal={monthTotal} currency={currency} budget={totalAmount} average={totalAverage.average} expected={totalProgress.paced ? totalProgress.expectedMinor : undefined} />
                 : <ProgressBar ratio={totalProgress.ratio} expected={totalProgress.paced ? totalProgress.elapsed / totalProgress.total : undefined} solid />}
             </div>
             <Flex justify="space-between" align="start" gap={8} wrap style={{ marginTop: 10 }}>
@@ -711,7 +698,7 @@ export function FinanceBudgets() {
       </>}
       {editing && <BudgetModal key={editing.id} initial={editing} onClose={() => setEditing(null)} />}
       {openBudget && <BudgetRecordsModal key={openBudget.id} budget={openBudget} date={viewDate} onClose={() => setOpenId(null)} />}
-      {outsideOpen && spendingView && <OutsideBudgetsModal records={outsideRecords} label={viewLabel} currency={totalCurrency} onClose={() => setOutsideOpen(false)} onChanged={history.refresh} />}
+      {outsideOpen && spendingView && <OutsideBudgetsModal records={outsideRecords} label={viewLabel} currency={currency} onClose={() => setOutsideOpen(false)} onChanged={history.refresh} />}
       {recordOpen && <FinanceRecordModal onClose={() => setRecordOpen(false)} onSaved={() => {}} />}
     </div>
   );

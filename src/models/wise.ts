@@ -18,8 +18,8 @@ export async function getWiseStatus(user: User, withBalances = false) {
   return (await call(user, `/api/integrations/wise${withBalances ? "?balances=1" : ""}`)) as WiseStatus;
 }
 
-export async function linkWiseAccount(user: User, accountId: string, currency: string | null) {
-  await call(user, "/api/integrations/wise/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId, currency }) });
+export async function linkWiseAccount(user: User, accountId: string, linked: boolean) {
+  await call(user, "/api/integrations/wise/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId, linked }) });
 }
 
 export async function connectWise(user: User, token: string) {

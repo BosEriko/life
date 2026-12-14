@@ -10,7 +10,7 @@ import { accountOption } from "@/components/finance-record-modal";
 import { CategorySelect } from "@/components/finance-category-select";
 import { LabelMultiSelect } from "@/components/finance-label-select";
 import { plainText } from "@/components/rich-text";
-import { currencyDigits, isDebtAccount, money, recordValidation, sortAccounts, taskRecord, taskRecordId, toMinor, type FinanceAccount } from "@/lib/finance";
+import { isDebtAccount, MINOR_UNITS, money, recordValidation, sortAccounts, taskRecord, taskRecordId, toMinor, type FinanceAccount } from "@/lib/finance";
 import type { SubtaskChecks, Task } from "@/lib/task-schedule";
 import { addFinanceRecord, deleteFinanceRecord } from "@/models/users/finance";
 import { setTaskChecked } from "@/models/users/tasks";
@@ -23,12 +23,12 @@ export function ownFinanceAccounts(accounts: FinanceAccount[]) {
 export function useTaskRecordRemoval() {
   const { user } = useAuth();
   const { message } = App.useApp();
-  const { financeRecords } = useHealthData();
+  const { financeRecords, financeCurrency } = useHealthData();
   return (taskId: string, date: string) => {
     const record = financeRecords.find((item) => item.id === taskRecordId(taskId, date));
     if (!user || !record) return;
     void deleteFinanceRecord(user.uid, record).catch(() => message.error("Could not remove the linked finance record."));
-    message.info(`Removed the linked ${money(record.amountMinor, record.currency)} ${record.type}.`);
+    message.info(`Removed the linked ${money(record.amountMinor, financeCurrency)} ${record.type}.`);
   };
 }
 
@@ -61,13 +61,12 @@ export function useTaskCompletion() {
 function TaskFinanceSheet({ task, date, subtasks, onClose }: { task: Task; date: string; subtasks: SubtaskChecks; onClose: () => void }) {
   const { user } = useAuth();
   const { message } = App.useApp();
-  const { financeAccounts } = useHealthData();
+  const { financeAccounts, financeCurrency } = useHealthData();
   const finance = task.finance!;
   const accounts = ownFinanceAccounts(financeAccounts);
   const [accountId, setAccountId] = useState(accounts.some((account) => account.id === finance.accountId) ? finance.accountId : accounts[0]?.id ?? "");
   const account = accounts.find((item) => item.id === accountId);
-  const savedAccount = financeAccounts.find((item) => item.id === finance.accountId);
-  const [amount, setAmount] = useState<number | null>(finance.amountMinor / 10 ** currencyDigits(savedAccount?.currency ?? account?.currency ?? "PHP"));
+  const [amount, setAmount] = useState<number | null>(finance.amountMinor / MINOR_UNITS);
   const [type, setType] = useState(finance.type);
   const [category, setCategory] = useState(finance.category);
   const [labels, setLabels] = useState(finance.labels ?? []);
@@ -77,11 +76,11 @@ function TaskFinanceSheet({ task, date, subtasks, onClose }: { task: Task; date:
     if (!user) return;
     if (log) {
       if (!account) { message.error("Choose an account."); return; }
-      const record = taskRecord(task, date, { type, category, labels, description, accountId, amountMinor: amount === null ? NaN : toMinor(amount, account.currency) }, accounts, todayKey(), new Date());
+      const record = taskRecord(task, date, { type, category, labels, description, accountId, amountMinor: amount === null ? NaN : toMinor(amount) }, todayKey(), new Date());
       const error = recordValidation(record, accounts);
       if (error) { message.error(error); return; }
       void addFinanceRecord(user.uid, record, accounts).catch(() => message.error("Could not log the finance record."));
-      message.success(`Logged ${money(record.amountMinor, record.currency)} ${record.type}${navigator.onLine ? "." : " offline. It will sync when you reconnect."}`);
+      message.success(`Logged ${money(record.amountMinor, financeCurrency)} ${record.type}${navigator.onLine ? "." : " offline. It will sync when you reconnect."}`);
     }
     void setTaskChecked(user.uid, date, task.id, true, task, subtasks).catch(() => message.error("Could not update task."));
     onClose();
@@ -94,7 +93,7 @@ function TaskFinanceSheet({ task, date, subtasks, onClose }: { task: Task; date:
     <Typography.Paragraph type="secondary">{plainText(task.title)}</Typography.Paragraph>
     <Form layout="vertical" onFinish={() => complete(true)}>
       <Form.Item label="Record type"><Segmented block aria-label="Finance record type" value={type} onChange={(value) => setType(value as "expense" | "income")} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} /></Form.Item>
-      <Form.Item label="Amount" required><InputNumber aria-label="Finance amount" value={amount} onChange={setAmount} min={0} precision={currencyDigits(account?.currency ?? "PHP")} style={{ width: "100%" }} suffix={account?.currency} autoFocus /></Form.Item>
+      <Form.Item label="Amount" required><InputNumber aria-label="Finance amount" value={amount} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} suffix={financeCurrency} autoFocus /></Form.Item>
       <Form.Item label="Account" required><Select aria-label="Finance account" value={accountId || undefined} onChange={setAccountId} placeholder="Choose an account" options={accounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
       <Form.Item label="Category" required><CategorySelect ariaLabel="Finance category" value={category || undefined} onChange={setCategory} /></Form.Item>
       <Form.Item label="Labels"><LabelMultiSelect ariaLabel="Finance labels" value={labels} onChange={setLabels} placeholder="Select labels" /></Form.Item>

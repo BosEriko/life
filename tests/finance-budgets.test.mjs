@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, daysInclusive } from "../src/lib/finance-budgets.ts";
+import { budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, daysInclusive, monthlyBudgetTotal } from "../src/lib/finance-budgets.ts";
 
-const food = { id: "b", name: "Food", color: "#F44336", icon: "utensils", amountMinor: 210000, currency: "PHP", period: "weekly", categoryIds: ["food"], accountIds: [], labels: [], fixed: false, order: 0 };
+const food = { id: "b", name: "Food", color: "#F44336", icon: "utensils", amountMinor: 210000, period: "weekly", categoryIds: ["food"], accountIds: [], labels: [], fixed: false, order: 0 };
 const scope = { categoryIdsOf: (category) => category === "groceries" ? ["groceries", "food"] : [category], defaultAccountIds: new Set(["cash"]) };
-const record = { type: "expense", currency: "PHP", accountId: "cash", category: "groceries", labels: [], date: "2026-11-23" };
+const record = { type: "expense", accountId: "cash", category: "groceries", labels: [], date: "2026-11-23" };
 
 test("period bounds follow calendar boundaries with Monday weeks", () => {
   assert.deepEqual(budgetPeriodBounds("daily", "2026-11-24"), { start: "2026-11-24", end: "2026-11-24" });
@@ -17,9 +17,9 @@ test("period bounds follow calendar boundaries with Monday weeks", () => {
   assert.equal(daysInclusive("2026-11-23", "2026-11-29"), 7);
 });
 
-test("matching requires expense, currency, category, account and label filters", () => {
+test("matching requires expense, category, account and label filters", () => {
   assert.equal(budgetMatches(food, record, scope), true);
-  for (const patch of [{ type: "income" }, { currency: "USD" }, { category: "shopping" }, { accountId: "excluded" }]) assert.equal(budgetMatches(food, { ...record, ...patch }, scope), false);
+  for (const patch of [{ type: "income" }, { category: "shopping" }, { accountId: "excluded" }]) assert.equal(budgetMatches(food, { ...record, ...patch }, scope), false);
   assert.equal(budgetMatches({ ...food, accountIds: ["excluded"] }, { ...record, accountId: "excluded" }, scope), true);
   assert.equal(budgetMatches({ ...food, categoryIds: [] }, { ...record, category: "shopping" }, scope), true);
   assert.equal(budgetMatches({ ...food, labels: ["Trip"] }, record, scope), false);
@@ -51,8 +51,15 @@ test("status is on track within pace, skips pace for fixed and daily budgets, an
   assert.equal(budgetProgress(food, 300000, "2026-11-16", "2026-11-22", "2026-11-24", 100).status, "over");
 });
 
-test("validation checks fields and account currencies", () => {
-  const accounts = [{ id: "cash", currency: "PHP", type: "Cash" }, { id: "usd", currency: "USD", type: "Cash" }, { id: "mom", currency: "PHP", type: "Debt" }];
+test("validation checks fields and accounts", () => {
+  const accounts = [{ id: "cash", type: "Cash" }, { id: "mom", type: "Debt" }];
   assert.equal(budgetValidation(food, accounts), null);
-  for (const patch of [{ name: " " }, { amountMinor: 0 }, { period: "hourly" }, { color: "red" }, { accountIds: ["usd"] }, { accountIds: ["mom"] }, { accountIds: ["missing"] }]) assert.notEqual(budgetValidation({ ...food, ...patch }, accounts), null);
+  for (const patch of [{ name: " " }, { amountMinor: 0 }, { period: "hourly" }, { color: "red" }, { accountIds: ["mom"] }, { accountIds: ["missing"] }]) assert.notEqual(budgetValidation({ ...food, ...patch }, accounts), null);
+});
+
+test("monthly budgets add up, frozen ones count as zero, and none at all is null", () => {
+  const monthly = { ...food, period: "monthly" };
+  assert.equal(monthlyBudgetTotal([monthly, { ...monthly, amountMinor: 40000, freezable: true }, food], false), 250000);
+  assert.equal(monthlyBudgetTotal([monthly, { ...monthly, amountMinor: 40000, freezable: true }], true), 210000);
+  assert.equal(monthlyBudgetTotal([food], false), null);
 });

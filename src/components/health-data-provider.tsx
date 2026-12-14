@@ -23,7 +23,7 @@ import { watchTaskSettings, watchTaskChecks, type TaskChecks } from "@/models/us
 import type { Task } from "@/lib/task-schedule";
 import { watchTodoSettings, watchTodos } from "@/models/users/todos";
 import type { Todo, TodoList } from "@/lib/todos";
-import { DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS, DEFAULT_EMERGENCY_FUND_MONTHS, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
+import { DEFAULT_CURRENCY, DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS, DEFAULT_EMERGENCY_FUND_MONTHS, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { watchFinanceAccounts, watchFinanceRecords } from "@/models/users/finance";
 import { DEFAULT_CATEGORIES, type FinanceCategory } from "@/lib/finance-categories";
 import type { FinanceBudget } from "@/lib/finance-budgets";
@@ -35,6 +35,7 @@ type HealthData = {
   financeLastRecalculatedAt: string | null;
   financeEmergencyFundMonths: number;
   financeEmergencyFundAverageMonths: number;
+  financeCurrency: string;
   financeEmergencyFundUseBudget: boolean;
   financeCategories: FinanceCategory[];
   financeCategoriesSeeded: boolean;
@@ -70,6 +71,7 @@ const HealthDataContext = createContext<HealthData>({
   financeLastRecalculatedAt: null,
   financeEmergencyFundMonths: DEFAULT_EMERGENCY_FUND_MONTHS,
   financeEmergencyFundAverageMonths: DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS,
+  financeCurrency: DEFAULT_CURRENCY,
   financeEmergencyFundUseBudget: true,
   financeCategories: DEFAULT_CATEGORIES,
   financeCategoriesSeeded: false,
@@ -122,7 +124,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
   const [todoRecords, setTodoRecords] = useState<{ uid: string; rows: Todo[] } | null>(null);
   const [todoSettings, setTodoSettings] = useState<{ uid: string; lists: TodoList[] } | null>(null);
   const [todoFailure, setTodoFailure] = useState<string | null>(null);
-  const [financeAccountsState, setFinanceAccountsState] = useState<{ uid: string; rows: FinanceAccount[]; locked: boolean; lastRecalculatedAt: string | null; emergencyFundMonths: number; emergencyFundAverageMonths: number; emergencyFundUseBudget: boolean; categories: FinanceCategory[] | null; budgets: FinanceBudget[]; budgetsLocked: boolean; jobLossMode: boolean; labels: FinanceLabel[] } | null>(null);
+  const [financeAccountsState, setFinanceAccountsState] = useState<{ uid: string; rows: FinanceAccount[]; currency: string; locked: boolean; lastRecalculatedAt: string | null; emergencyFundMonths: number; emergencyFundAverageMonths: number; emergencyFundUseBudget: boolean; categories: FinanceCategory[] | null; budgets: FinanceBudget[]; budgetsLocked: boolean; jobLossMode: boolean; labels: FinanceLabel[] } | null>(null);
   const [financeRecordsState, setFinanceRecordsState] = useState<{ uid: string; rows: FinanceRecord[] } | null>(null);
   const [financeFailure, setFinanceFailure] = useState<string | null>(null);
   const seen = useRef({
@@ -157,7 +159,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
     };
 
     const unsubscribers = [
-      watchFinanceAccounts(user.uid, (rows, settings) => setFinanceAccountsState({ uid: user.uid, rows, locked: settings.accountsLocked, lastRecalculatedAt: settings.lastRecalculatedAt, emergencyFundMonths: settings.emergencyFundMonths, emergencyFundAverageMonths: settings.emergencyFundAverageMonths, emergencyFundUseBudget: settings.emergencyFundUseBudget, categories: settings.categories, budgets: settings.budgets, budgetsLocked: settings.budgetsLocked, jobLossMode: settings.budgetsJobLossMode, labels: settings.labels }), () => setFinanceFailure(user.uid)),
+      watchFinanceAccounts(user.uid, (rows, settings) => setFinanceAccountsState({ uid: user.uid, rows, currency: settings.currency, locked: settings.accountsLocked, lastRecalculatedAt: settings.lastRecalculatedAt, emergencyFundMonths: settings.emergencyFundMonths, emergencyFundAverageMonths: settings.emergencyFundAverageMonths, emergencyFundUseBudget: settings.emergencyFundUseBudget, categories: settings.categories, budgets: settings.budgets, budgetsLocked: settings.budgetsLocked, jobLossMode: settings.budgetsJobLossMode, labels: settings.labels }), () => setFinanceFailure(user.uid)),
       watchFinanceRecords(user.uid, cutoff, (rows) => setFinanceRecordsState({ uid: user.uid, rows }), () => setFinanceFailure(user.uid)),
       watchTodos(user.uid, cutoff, (rows) => setTodoRecords({ uid: user.uid, rows }), () => setTodoFailure(user.uid)),
       watchTodoSettings(user.uid, (lists) => setTodoSettings({ uid: user.uid, lists }), () => setTodoFailure(user.uid)),
@@ -226,6 +228,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
       financeLastRecalculatedAt: financeAccountsState?.uid === user?.uid ? financeAccountsState?.lastRecalculatedAt ?? null : null,
       financeEmergencyFundMonths: financeAccountsState?.uid === user?.uid ? financeAccountsState?.emergencyFundMonths ?? DEFAULT_EMERGENCY_FUND_MONTHS : DEFAULT_EMERGENCY_FUND_MONTHS,
       financeEmergencyFundAverageMonths: financeAccountsState?.uid === user?.uid ? financeAccountsState?.emergencyFundAverageMonths ?? DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS : DEFAULT_EMERGENCY_FUND_AVERAGE_MONTHS,
+      financeCurrency: financeAccountsState?.uid === user?.uid ? financeAccountsState?.currency ?? DEFAULT_CURRENCY : DEFAULT_CURRENCY,
       financeEmergencyFundUseBudget: financeAccountsState?.uid === user?.uid ? financeAccountsState?.emergencyFundUseBudget ?? true : true,
       financeCategories: (financeAccountsState?.uid === user?.uid ? financeAccountsState?.categories : null) ?? DEFAULT_CATEGORIES,
       financeCategoriesSeeded: financeAccountsState?.uid === user?.uid && !!financeAccountsState?.categories,

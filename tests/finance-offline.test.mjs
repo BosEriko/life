@@ -26,11 +26,12 @@ test("offline records self-echo and atomically update stored balances, including
     throw new Error(`Unexpected import: ${name}`);
   });
   const accountSnapshots = [];
+  const settingsSnapshots = [];
   const recordSnapshots = [];
   const oldSnapshots = [];
   const failures = [];
   const fail = (error) => failures.push(error);
-  const off = [models.watchFinanceAccounts("user", (rows) => accountSnapshots.push(rows), fail), models.watchFinanceRecords("user", "2026-01-01", (rows) => recordSnapshots.push(rows), fail), models.watchFinanceDay("user", "2020-01-01", (rows) => oldSnapshots.push(rows), fail)];
+  const off = [models.watchFinanceAccounts("user", (rows, settings) => { accountSnapshots.push(rows); settingsSnapshots.push(settings); }, fail), models.watchFinanceRecords("user", "2026-01-01", (rows) => recordSnapshots.push(rows), fail), models.watchFinanceDay("user", "2020-01-01", (rows) => oldSnapshots.push(rows), fail)];
   const waitFor = async (predicate) => {
     for (let i = 0; i < 200; i++) {
       if (failures.length) throw failures[0];
@@ -42,25 +43,29 @@ test("offline records self-echo and atomically update stored balances, including
   const pending = (promise) => promise.catch(() => {});
   const currentAccounts = () => accountSnapshots.at(-1);
   const balance = (id) => currentAccounts()?.find((account) => account.id === id)?.balanceMinor;
-  const account = { id: "cash", name: "Cash", color: "#326647", type: "Cash", currency: "PHP", initialMinor: 100000, balanceMinor: 100000, excludeFromStatistics: false };
-  const record = { id: "expense", type: "expense", amountMinor: 1000, accountId: "cash", destinationId: null, currency: "PHP", category: "Food & drink", labels: ["Lunch"], date: "2026-10-02", occurredAt: "2026-10-02T12:00:00Z", description: "Lunch" };
+  const account = { id: "cash", name: "Cash", color: "#326647", type: "Cash", initialMinor: 100000, balanceMinor: 100000, excludeFromStatistics: false };
+  const record = { id: "expense", type: "expense", amountMinor: 1000, accountId: "cash", destinationId: null, category: "Food & drink", labels: ["Lunch"], date: "2026-10-02", occurredAt: "2026-10-02T12:00:00Z", description: "Lunch" };
   try {
     await waitFor(() => accountSnapshots.length && recordSnapshots.length && oldSnapshots.length);
     let acknowledged = false;
     pending(models.saveFinanceAccount("user", account).then(() => { acknowledged = true; }));
     pending(models.saveFinanceAccount("user", { ...account, id: "bank", initialMinor: 0, balanceMinor: 0 }));
-    pending(models.saveFinanceAccount("user", { ...account, id: "usd", currency: "USD" }));
+    pending(models.saveFinanceAccount("user", { ...account, id: "spare" }));
     await waitFor(() => currentAccounts()?.length === 3);
     assert.equal(acknowledged, false);
     pending(models.addFinanceRecord("user", record, currentAccounts()));
     await waitFor(() => balance("cash") === 99000 && recordSnapshots.at(-1)?.length === 1);
     pending(models.addFinanceRecord("user", { ...record, id: "income", type: "income", amountMinor: 2000 }, currentAccounts()));
     await waitFor(() => balance("cash") === 101000 && recordSnapshots.at(-1)?.length === 2);
-    await assert.rejects(models.addFinanceRecord("user", { ...record, id: "invalid", type: "transfer", destinationId: "usd" }, currentAccounts()), /same currency/);
+    await assert.rejects(models.addFinanceRecord("user", { ...record, id: "invalid", type: "transfer", destinationId: "cash" }, currentAccounts()), /two different accounts/);
     pending(models.addFinanceRecord("user", { ...record, id: "transfer", type: "transfer", destinationId: "bank", amountMinor: 5000, date: "2020-01-01", occurredAt: "2020-01-01T12:00:00Z" }, currentAccounts()));
     await waitFor(() => balance("cash") === 96000 && balance("bank") === 5000 && oldSnapshots.at(-1)?.length === 1);
     assert.equal(recordSnapshots.at(-1).length, 2);
-    assert.equal(balance("usd"), 100000);
+    assert.equal(balance("spare"), 100000);
+    pending(models.setFinanceCurrency("user", "JPY"));
+    await waitFor(() => settingsSnapshots.at(-1)?.currency === "JPY");
+    assert.equal(balance("cash"), 96000);
+    await assert.rejects(models.setFinanceCurrency("user", "XYZ"), /supported currency/);
     const all = [...recordSnapshots.at(-1), ...oldSnapshots.at(-1)];
     for (const item of currentAccounts()) assert.equal(item.balanceMinor, finance.rebuiltBalance(item, all));
     assert.equal((await firestore.getDocFromCache(firestore.doc(db, "users", "user", "financeSettings", "current"))).data().revision, 3);
@@ -76,7 +81,7 @@ test("offline records self-echo and atomically update stored balances, including
     assert.equal(oldSnapshots.at(-1)[0].destinationId, "bank");
     assert.equal(balance("cash"), 96000);
     assert.equal(balance("bank"), 5000);
-    await assert.rejects(models.addFinanceRecord("user", { ...record, id: "deleted-transfer", type: "transfer", destinationId: "bank" }, currentAccounts()), /same currency/);
+    await assert.rejects(models.addFinanceRecord("user", { ...record, id: "deleted-transfer", type: "transfer", destinationId: "bank" }, currentAccounts()), /two different accounts/);
     pending(models.saveFinanceAccount("user", { ...account, id: "mom", name: "Mom", type: "Debt", initialMinor: 0, balanceMinor: 0, excludeFromStatistics: true }));
     await waitFor(() => balance("mom") === 0);
     const borrow = { ...record, id: "borrow", type: "debt", amountMinor: 500000, destinationId: "mom", category: "Debt", labels: [], debtAction: "borrow" };
@@ -105,9 +110,9 @@ test("offline records self-echo and atomically update stored balances, including
 test("recalculation repairs all balances together and refuses stale record history", async () => {
   const app = initializeApp({ projectId: "demo-finance-recalculate" }, "finance-recalculate-test");
   const db = firestore.initializeFirestore(app, { localCache: firestore.memoryLocalCache() });
-  const cash = { id: "cash", name: "Cash", color: "#326647", type: "Cash", currency: "PHP", initialMinor: 100000, balanceMinor: -1, excludeFromStatistics: false };
+  const cash = { id: "cash", name: "Cash", color: "#326647", type: "Cash", initialMinor: 100000, balanceMinor: -1, excludeFromStatistics: false };
   const bank = { ...cash, id: "bank", initialMinor: 10000, balanceMinor: -2 };
-  const records = [{ id: "transfer", type: "transfer", amountMinor: 2000, accountId: "cash", destinationId: "bank", currency: "PHP", date: "2020-01-01", occurredAt: "2020-01-01T12:00:00Z", category: "Transfer", labels: [], description: "" }];
+  const records = [{ id: "transfer", type: "transfer", amountMinor: 2000, accountId: "cash", destinationId: "bank", date: "2020-01-01", occurredAt: "2020-01-01T12:00:00Z", category: "Transfer", labels: [], description: "" }];
   let revision = 1;
   let committed = [];
   const output = ts.transpileModule(fs.readFileSync("src/models/users/finance.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

@@ -9,7 +9,7 @@ import { useHealthData } from "@/components/health-data-provider";
 import { useFinanceHistory } from "@/components/use-health-history";
 import { PageHeading } from "@/components/page-heading";
 import { useIsDark } from "@/components/theme-provider";
-import { currencyDigits, money } from "@/lib/finance";
+import { MINOR_UNITS, money } from "@/lib/finance";
 import { mergeById } from "@/lib/merge-records";
 import type { MonthPoint } from "@/components/finance-month-chart";
 import { CategoryBadge } from "@/components/finance-category-icon";
@@ -36,25 +36,19 @@ export function FinanceAnalytics() {
   const { token } = theme.useToken();
   const isDark = useIsDark();
   const screens = Grid.useBreakpoint();
-  const { financeAccounts, financeRecords, financeCategories, financeReady, financeError, cutoff } = useHealthData();
+  const { financeAccounts, financeRecords, financeCategories, financeCurrency: currency, financeReady, financeError, cutoff } = useHealthData();
   const history = useFinanceHistory(true, cutoff);
   const [period, setPeriod] = useState("6");
-  const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
   const [accountId, setAccountId] = useState("all");
 
   const included = financeAccounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics);
   const includedIds = new Set(included.map((account) => account.id));
   const records = mergeById(financeRecords, history.rows).filter((record) => (record.type === "expense" || record.type === "income") && includedIds.has(record.accountId));
 
-  const currencyCounts = new Map<string, number>();
-  for (const record of records) currencyCounts.set(record.currency, (currencyCounts.get(record.currency) ?? 0) + 1);
-  const currencies = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1]).map(([value]) => value);
-  const currency = currencyChoice && currencies.includes(currencyChoice) ? currencyChoice : currencies[0] ?? included[0]?.currency ?? "PHP";
-  const currencyAccounts = included.filter((account) => account.currency === currency);
-  const selectedAccount = accountId !== "all" && currencyAccounts.some((account) => account.id === accountId) ? accountId : "all";
+  const selectedAccount = accountId !== "all" && included.some((account) => account.id === accountId) ? accountId : "all";
 
   const thisMonth = dayjs().startOf("month");
-  const scoped = records.filter((record) => record.currency === currency && (selectedAccount === "all" || record.accountId === selectedAccount));
+  const scoped = records.filter((record) => selectedAccount === "all" || record.accountId === selectedAccount);
   const earliest = scoped.reduce((min, record) => (record.date < min ? record.date : min), thisMonth.format("YYYY-MM-DD"));
   const start = period === "all" ? dayjs(earliest).startOf("month") : thisMonth.subtract(Number(period) - 1, "month");
   const inPeriod = scoped.filter((record) => !dayjs(record.date).isBefore(start, "day"));
@@ -64,7 +58,7 @@ export function FinanceAnalytics() {
   const net = income - expense;
   const savingsRate = income > 0 ? Math.round((net / income) * 100) : null;
 
-  const scale = 10 ** currencyDigits(currency);
+  const scale = MINOR_UNITS;
   const months: MonthPoint[] = [];
   for (let month = start; !month.isAfter(thisMonth, "month"); month = month.add(1, "month")) {
     const key = month.format("YYYY-MM");
@@ -133,8 +127,7 @@ export function FinanceAnalytics() {
           <Card data-tour="filters" title="Filters" size="small" style={card}>
             <Flex vertical gap={12}>
               {field("Period", <Select aria-label="Analytics period" value={period} onChange={setPeriod} options={PERIODS} style={{ width: "100%" }} />)}
-              {field("Currency", <Select aria-label="Analytics currency" value={currency} onChange={(value) => { setCurrencyChoice(value); setAccountId("all"); }} options={(currencies.length ? currencies : [currency]).map((value) => ({ value, label: value }))} style={{ width: "100%" }} />)}
-              {field("Account", <Select aria-label="Analytics account" value={selectedAccount} onChange={setAccountId} options={[{ value: "all", label: "All accounts" }, ...currencyAccounts.map((account) => ({ value: account.id, label: account.name }))]} style={{ width: "100%" }} />)}
+              {field("Account", <Select aria-label="Analytics account" value={selectedAccount} onChange={setAccountId} options={[{ value: "all", label: "All accounts" }, ...included.map((account) => ({ value: account.id, label: account.name }))]} style={{ width: "100%" }} />)}
             </Flex>
           </Card>
 

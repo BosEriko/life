@@ -2,18 +2,25 @@ import type { Task, TaskFinance } from "@/lib/task-schedule";
 
 export const ACCOUNT_TYPES = ["Cash", "Bank account", "Savings", "Credit card", "Investment", "Loan", "Wise", "Debt", "Other"];
 export const CURRENCIES = ["PHP", "USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "HKD", "SGD", "KRW", "INR", "AED", "NZD"];
-export type FinanceAccount = { id: string; name: string; color: string; type: string; initialMinor: number; balanceMinor: number; currency: string; excludeFromStatistics: boolean; provider?: string; order?: number; deletedAt?: string; hiddenAt?: string | null; source?: "wise" | null };
+export const DEFAULT_CURRENCY = "PHP";
+export const MINOR_UNITS = 100;
+
+export function financeCurrencyOrDefault(value: unknown) {
+  return typeof value === "string" && CURRENCIES.includes(value) ? value : DEFAULT_CURRENCY;
+}
+
+export type FinanceAccount = { id: string; name: string; color: string; type: string; initialMinor: number; balanceMinor: number; excludeFromStatistics: boolean; provider?: string; order?: number; deletedAt?: string; hiddenAt?: string | null; source?: "wise" | null };
 export const DEBT_ACTIONS = ["borrow", "repay", "lend", "collect"] as const;
 export type DebtAction = (typeof DEBT_ACTIONS)[number];
-export type FinanceRecord = { id: string; type: "expense" | "income" | "transfer" | "debt"; amountMinor: number; accountId: string; destinationId: string | null; currency: string; category: string; labels: string[]; date: string; occurredAt: string; description: string; debtAction?: DebtAction | null; taskId?: string; wiseId?: string };
+export type FinanceRecord = { id: string; type: "expense" | "income" | "transfer" | "debt"; amountMinor: number; accountId: string; destinationId: string | null; category: string; labels: string[]; date: string; occurredAt: string; description: string; debtAction?: DebtAction | null; taskId?: string; wiseId?: string };
 
 export function isDebtAccount(account: Pick<FinanceAccount, "type">) {
   return account.type === "Debt";
 }
 
-export function debtStatus(account: FinanceAccount) {
-  if (account.balanceMinor < 0) return `You owe ${money(-account.balanceMinor, account.currency)}`;
-  if (account.balanceMinor > 0) return `Owes you ${money(account.balanceMinor, account.currency)}`;
+export function debtStatus(account: FinanceAccount, currency: string) {
+  if (account.balanceMinor < 0) return `You owe ${money(-account.balanceMinor, currency)}`;
+  if (account.balanceMinor > 0) return `Owes you ${money(account.balanceMinor, currency)}`;
   return "Settled";
 }
 
@@ -27,16 +34,12 @@ export function sortAccounts(accounts: FinanceAccount[]) {
   return [...accounts].sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name));
 }
 
-export function currencyDigits(currency: string) {
-  return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-}
-
-export function toMinor(amount: number, currency: string) {
-  return Math.round(amount * 10 ** currencyDigits(currency));
+export function toMinor(amount: number) {
+  return Math.round(amount * MINOR_UNITS);
 }
 
 export function money(minor: number, currency: string) {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 10 ** currencyDigits(currency));
+  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / MINOR_UNITS);
 }
 
 function apcaLuminance(hex: string) {
@@ -92,25 +95,20 @@ function monthlySpending(ids: Set<string>, records: Pick<FinanceRecord, "type" |
   return { average: expenses.length ? Math.round(spent / monthsCovered) : 0, monthsCovered, hasExpenses: expenses.length > 0 };
 }
 
-export function averageMonthlySpending(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], currency: string, period: number, today: string) {
-  const ids = new Set(accounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics && account.currency === currency).map((account) => account.id));
+export function averageMonthlySpending(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], period: number, today: string) {
+  const ids = new Set(accounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics).map((account) => account.id));
   return monthlySpending(ids, records, period, today);
 }
 
-export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], goal: number, period: number, today: string, monthlyBudgetOf: ((currency: string) => number | null) | null = null) {
+export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "accountId" | "date" | "amountMinor">[], goal: number, period: number, today: string, currency: string, budget: number | null = null) {
   const counted = accounts.filter((account) => !account.deletedAt && !account.excludeFromStatistics);
   if (counted.length === 0) return null;
-  const currencyCounts = new Map<string, number>();
-  for (const account of counted) currencyCounts.set(account.currency, (currencyCounts.get(account.currency) ?? 0) + 1);
-  const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  const inCurrency = counted.filter((account) => account.currency === currency);
-  const ids = new Set(inCurrency.map((account) => account.id));
-  const balance = inCurrency.reduce((sum, account) => sum + account.balanceMinor, 0);
+  const ids = new Set(counted.map((account) => account.id));
+  const balance = counted.reduce((sum, account) => sum + account.balanceMinor, 0);
 
   const until = monthStart(today, 0);
   const spending = monthlySpending(ids, records, period, today);
   const { monthsCovered } = spending;
-  const budget = monthlyBudgetOf ? monthlyBudgetOf(currency) : null;
   const basis: "budget" | "average" = budget !== null ? "budget" : "average";
   const average = budget ?? spending.average;
   const historyStart = monthStart(today, monthsCovered);
@@ -124,7 +122,7 @@ export function emergencyFund(accounts: FinanceAccount[], records: Pick<FinanceR
   const months = average > 0 ? Math.max(0, balance / average) : null;
   const shown = months === null ? null : months >= 10 ? Math.floor(months) : Math.floor(months * 10) / 10;
   const status: "good" | "fair" | "low" | "neutral" = months === null ? "neutral" : months >= goal ? "good" : months >= goal / 2 ? "fair" : "low";
-  return { currency, accountCount: inCurrency.length, balance, monthsCovered, average, averageIncome, history, months, shown, status, goal, period, basis };
+  return { currency, accountCount: counted.length, balance, monthsCovered, average, averageIncome, history, months, shown, status, goal, period, basis };
 }
 
 export type EmergencyFund = NonNullable<ReturnType<typeof emergencyFund>>;
@@ -190,7 +188,7 @@ export function accountValidation(account: FinanceAccount) {
   if (!account.name.trim() || account.name.trim().length > 80) return "Enter an account name of up to 80 characters.";
   if ((account.provider ?? "").trim().length > 120) return "Keep the provider under 120 characters.";
   if (!/^#[0-9a-f]{6}$/i.test(account.color)) return "Enter a six-digit hexadecimal color, such as #326647.";
-  if (!ACCOUNT_TYPES.includes(account.type) || !CURRENCIES.includes(account.currency)) return "Choose a valid account type and currency.";
+  if (!ACCOUNT_TYPES.includes(account.type)) return "Choose a valid account type.";
   if (!Number.isSafeInteger(account.initialMinor) || account.balanceMinor !== account.initialMinor) return "Enter a valid initial amount.";
   if (isDebtAccount(account) && !account.excludeFromStatistics) return "Debt accounts are always excluded from statistics.";
   return null;
@@ -198,7 +196,7 @@ export function accountValidation(account: FinanceAccount) {
 
 export function recordValidation(record: FinanceRecord, accounts: FinanceAccount[]) {
   const account = accounts.find((item) => item.id === record.accountId);
-  if (!account || account.deletedAt || account.currency !== record.currency) return "Choose an account.";
+  if (!account || account.deletedAt) return "Choose an account.";
   if (!["expense", "income", "transfer", "debt"].includes(record.type)) return "Choose a record type.";
   if (isDebtAccount(account)) return record.type === "debt" ? "Choose one of your own accounts." : "Debt accounts can only be used in debt records.";
   if (!Number.isSafeInteger(record.amountMinor) || record.amountMinor <= 0) return "Enter an amount greater than zero.";
@@ -207,13 +205,12 @@ export function recordValidation(record: FinanceRecord, accounts: FinanceAccount
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== record.date) return "Choose a valid date and time.";
   if (record.type === "transfer") {
     const destination = accounts.find((item) => item.id === record.destinationId);
-    if (!destination || destination.deletedAt || destination.id === account.id || destination.currency !== account.currency) return "Transfers require two different accounts with the same currency.";
+    if (!destination || destination.deletedAt || destination.id === account.id) return "Transfers require two different accounts.";
     if (isDebtAccount(destination)) return "Debt accounts can only be used in debt records.";
   } else if (record.type === "debt") {
     if (!DEBT_ACTIONS.includes(record.debtAction as DebtAction)) return "Choose borrow, repay, lend or collect.";
     const person = accounts.find((item) => item.id === record.destinationId);
     if (!person || person.deletedAt || !isDebtAccount(person)) return "Choose a debt account.";
-    if (person.currency !== account.currency) return "The debt account and your account must use the same currency.";
   } else if (!record.category.trim()) return "Choose a category.";
   if (record.category.length > 80 || record.description.length > 2000 || record.labels.some((label) => !label.trim() || label.length > 60) || record.labels.length > 20) return "Keep categories under 80 characters, labels under 60 characters (up to 20), and descriptions under 2,000 characters.";
   if (balanceChanges(record).some(([id, change]) => !Number.isSafeInteger((accounts.find((item) => item.id === id)?.balanceMinor ?? NaN) + change))) return "This record would exceed the supported account balance.";
@@ -234,12 +231,11 @@ export function rebuiltBalance(account: FinanceAccount, records: FinanceRecord[]
 }
 
 export function financeStatistics(records: FinanceRecord[], accounts: FinanceAccount[]) {
-  const totals: Record<string, { income: number; expense: number }> = {};
+  const totals = { income: 0, expense: 0 };
   for (const record of records) {
     const account = accounts.find((item) => item.id === record.accountId);
     if (!account || account.deletedAt || account.excludeFromStatistics || record.type === "transfer" || record.type === "debt") continue;
-    const total = totals[record.currency] ??= { income: 0, expense: 0 };
-    total[record.type] += record.amountMinor;
+    totals[record.type] += record.amountMinor;
   }
   return totals;
 }
@@ -259,15 +255,13 @@ export function taskFinanceValidation(finance: TaskFinance, accounts: FinanceAcc
   return null;
 }
 
-export function taskRecord(task: Pick<Task, "id" | "title" | "time">, date: string, finance: TaskFinance, accounts: FinanceAccount[], today: string, now: Date): FinanceRecord {
-  const account = accounts.find((item) => item.id === finance.accountId);
+export function taskRecord(task: Pick<Task, "id" | "title" | "time">, date: string, finance: TaskFinance, today: string, now: Date): FinanceRecord {
   return {
     id: taskRecordId(task.id, date),
     type: finance.type,
     amountMinor: finance.amountMinor,
     accountId: finance.accountId,
     destinationId: null,
-    currency: account?.currency ?? "",
     category: finance.category.trim(),
     labels: finance.labels ?? [],
     date,
@@ -298,6 +292,16 @@ export function parseWiseAmount(text: string | undefined) {
   return { value, currency: match[2], sign };
 }
 
+export function matchingWiseLinks(links: Record<string, string>, accounts: Record<string, FinanceAccount>, currency: string) {
+  const live: Record<string, string> = {};
+  const dropped: string[] = [];
+  for (const [key, id] of Object.entries(links)) {
+    if (key === currency && accounts[id] && !accounts[id].deletedAt) live[key] = id;
+    else if (accounts[id]) dropped.push(id);
+  }
+  return { live, dropped };
+}
+
 export function wiseRecord(activity: WiseActivity, accountIds: Record<string, string>, date: string, id: string): FinanceRecord | "remove" | null {
   if (activity.status === "CANCELLED") return "remove";
   if (activity.status !== "COMPLETED" && !(activity.status === "IN_PROGRESS" && activity.type === "CARD_PAYMENT")) return null;
@@ -305,27 +309,20 @@ export function wiseRecord(activity: WiseActivity, accountIds: Record<string, st
   if (!amount) return null;
   const type = amount.sign === 1 ? "income" : amount.sign === -1 ? "expense" : WISE_INCOME.has(activity.type) ? "income" : WISE_EXPENSE.has(activity.type) ? "expense" : null;
   if (!type) return null;
-  const amountMinor = toMinor(amount.value, amount.currency);
+  const amountMinor = toMinor(amount.value);
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return null;
   const description = (wiseText(activity.title) || wiseText(activity.description) || "Wise").slice(0, 2000);
-  return { id, type, amountMinor, accountId: accountIds[amount.currency], destinationId: null, currency: amount.currency, category: "others--missing", labels: [], date, occurredAt: new Date(activity.createdOn).toISOString(), description, debtAction: null, wiseId: activity.id };
+  return { id, type, amountMinor, accountId: accountIds[amount.currency], destinationId: null, category: "others--missing", labels: [], date, occurredAt: new Date(activity.createdOn).toISOString(), description, debtAction: null, wiseId: activity.id };
 }
 
 export function debtProgress(accounts: FinanceAccount[], records: Pick<FinanceRecord, "type" | "destinationId" | "debtAction" | "amountMinor">[]) {
   const people = accounts.filter((account) => isDebtAccount(account) && !account.deletedAt && !account.hiddenAt);
   if (people.length === 0) return null;
-  const counts = new Map<string, number>();
-  for (const person of people) counts.set(person.currency, (counts.get(person.currency) ?? 0) + 1);
-  const currency = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  const inCurrency = people.filter((person) => person.currency === currency);
-  const ids = new Set(inCurrency.map((person) => person.id));
+  const ids = new Set(people.map((person) => person.id));
   const paid = (action: DebtAction) => records.filter((record) => record.type === "debt" && record.debtAction === action && ids.has(record.destinationId ?? "")).reduce((sum, record) => sum + record.amountMinor, 0);
   const side = (settled: number, remaining: number) => ({ settled, remaining, total: settled + remaining, progress: settled + remaining > 0 ? settled / (settled + remaining) : null });
   return {
-    currency,
-    people: inCurrency.length,
-    otherCurrencies: people.length - inCurrency.length,
-    owe: side(paid("repay"), inCurrency.reduce((sum, person) => sum + Math.max(0, -person.balanceMinor), 0)),
-    owed: side(paid("collect"), inCurrency.reduce((sum, person) => sum + Math.max(0, person.balanceMinor), 0)),
+    owe: side(paid("repay"), people.reduce((sum, person) => sum + Math.max(0, -person.balanceMinor), 0)),
+    owed: side(paid("collect"), people.reduce((sum, person) => sum + Math.max(0, person.balanceMinor), 0)),
   };
 }

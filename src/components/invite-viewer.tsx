@@ -32,7 +32,7 @@ import {
 } from "@/lib/units";
 import { PageHeading } from "@/components/page-heading";
 import { EmergencyFundCard } from "@/components/emergency-fund-banner";
-import { currencyDigits, emergencyFundOutlook, money, type EmergencyFund } from "@/lib/finance";
+import { emergencyFundOutlook, MINOR_UNITS, money, type EmergencyFund } from "@/lib/finance";
 import type { MonthPoint } from "@/components/finance-month-chart";
 import dynamic from "next/dynamic";
 
@@ -254,7 +254,7 @@ function FundDetails({ fund, today, isDark }: { fund: EmergencyFund; today: stri
   const { token } = theme.useToken();
   const outlook = emergencyFundOutlook(fund, today);
   const mode = isDark ? "dark" : "light";
-  const scale = 10 ** currencyDigits(fund.currency);
+  const scale = MINOR_UNITS;
   const goalText = `${fund.goal} ${fund.goal === 1 ? "month" : "months"}`;
   const chart: MonthPoint[] = fund.history.flatMap((month) => {
     const label = dayjs(`${month.month}-01`).format("MMM YY");

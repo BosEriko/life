@@ -26,7 +26,7 @@ import { CategorySelect } from "@/components/finance-category-select";
 import { LabelMultiSelect } from "@/components/finance-label-select";
 import { MISSING_CATEGORY_ID } from "@/lib/finance-categories";
 import { accountOption } from "@/components/finance-record-modal";
-import { currencyDigits, money, taskFinanceValidation, toMinor, type FinanceAccount } from "@/lib/finance";
+import { MINOR_UNITS, money, taskFinanceValidation, toMinor, type FinanceAccount } from "@/lib/finance";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const REPEATS = ["daily", "weekly", "monthly", "yearly"] as const;
@@ -52,18 +52,11 @@ function TaskForm({ initial, onSaved, onCancel }: { initial: Task; onSaved: (tas
   const { message } = App.useApp();
   const [draft, setDraft] = useState(initial);
   const [subtaskTitle, setSubtaskTitle] = useState("");
-  const { financeAccounts } = useHealthData();
+  const { financeAccounts, financeCurrency } = useHealthData();
   const ownAccounts = ownFinanceAccounts(financeAccounts);
   const patch = (values: Partial<Task>) => setDraft((current) => ({ ...current, ...values }));
   const finance = draft.finance;
-  const financeAccount = financeAccounts.find((account) => account.id === finance?.accountId);
-  const financeCurrency = financeAccount?.currency ?? "PHP";
   const patchFinance = (values: Partial<NonNullable<Task["finance"]>>) => setDraft((current) => current.finance ? { ...current, finance: { ...current.finance, ...values } } : current);
-  const chooseFinanceAccount = (accountId: string) => {
-    const next = financeAccounts.find((account) => account.id === accountId);
-    if (!finance || !next) return;
-    patchFinance({ accountId, amountMinor: toMinor(finance.amountMinor / 10 ** currencyDigits(financeCurrency), next.currency) });
-  };
   const valid = draft.title.trim().length > 0 && draft.description.length <= 2000 && draft.time && draft.startDate && Number.isInteger(draft.interval) && draft.interval >= 1 && (draft.repeat !== "weekly" || draft.weekdays.length > 0) && (draft.subtasks ?? []).every((subtask) => subtask.title.trim().length > 0) && (!finance || taskFinanceValidation(finance, ownAccounts) === null);
 
   function addSubtask() {
@@ -123,8 +116,8 @@ function TaskForm({ initial, onSaved, onCancel }: { initial: Task; onSaved: (tas
         {!finance && ownAccounts.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Add an account in Finance first to link this task.</Typography.Text>}
         {finance && <Flex vertical gap={10}>
           <Segmented block aria-label="Finance record type" value={finance.type} onChange={(type) => patchFinance({ type: type as "expense" | "income" })} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} />
-          <Select aria-label="Finance account" value={finance.accountId || undefined} onChange={chooseFinanceAccount} placeholder="Account" options={ownAccounts.map((account: FinanceAccount) => ({ value: account.id, label: accountOption(account) }))} />
-          <InputNumber aria-label="Finance amount" placeholder="Amount" value={finance.amountMinor ? finance.amountMinor / 10 ** currencyDigits(financeCurrency) : null} onChange={(value) => patchFinance({ amountMinor: value === null ? 0 : toMinor(value, financeCurrency) })} min={0} precision={currencyDigits(financeCurrency)} style={{ width: "100%" }} suffix={financeCurrency} />
+          <Select aria-label="Finance account" value={finance.accountId || undefined} onChange={(accountId) => patchFinance({ accountId })} placeholder="Account" options={ownAccounts.map((account: FinanceAccount) => ({ value: account.id, label: accountOption(account) }))} />
+          <InputNumber aria-label="Finance amount" placeholder="Amount" value={finance.amountMinor ? finance.amountMinor / MINOR_UNITS : null} onChange={(value) => patchFinance({ amountMinor: value === null ? 0 : toMinor(value) })} min={0} precision={2} style={{ width: "100%" }} suffix={financeCurrency} />
           <CategorySelect ariaLabel="Finance category" value={finance.category || undefined} onChange={(category) => patchFinance({ category })} placeholder="Category" />
           <LabelMultiSelect ariaLabel="Finance labels" value={finance.labels ?? []} onChange={(labels) => patchFinance({ labels })} placeholder="Labels (Optional)" />
           <Input aria-label="Finance description" placeholder={draft.title.trim() ? `Description (defaults to "${draft.title.trim()}")` : "Description (defaults to the task title)"} maxLength={2000} value={finance.description} onChange={(event) => patchFinance({ description: event.target.value })} />
@@ -157,7 +150,7 @@ export function TasksList({ view = "today" }: { view?: TaskView }) {
   const { user } = useAuth();
   const { message } = App.useApp();
   const { token } = theme.useToken();
-  const { tasks, tasksReady, taskChecks, financeAccounts } = useHealthData();
+  const { tasks, tasksReady, taskChecks, financeAccounts, financeCurrency } = useHealthData();
   const [date, setDate] = useState(todayKey);
   const [editing, setEditing] = useState<Task | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -201,7 +194,7 @@ export function TasksList({ view = "today" }: { view?: TaskView }) {
             <Flex gap={12} wrap style={{ fontSize: 12 }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}><ClockCircleOutlined style={{ marginRight: 6 }} />{formatTaskTime(task.time)}</Typography.Text>
               <Tip title={scheduleHint(task)}><Typography.Text type="secondary" style={{ fontSize: 12 }}><SyncOutlined style={{ marginRight: 6 }} />{task.interval === 1 ? `Every ${UNITS[task.repeat]}` : `Every ${task.interval} ${unit(task.repeat, task.interval)}`}</Typography.Text></Tip>
-              {task.finance && (() => { const account = financeAccounts.find((item) => item.id === task.finance?.accountId); return <Typography.Text type="secondary" style={{ fontSize: 12 }}><TransactionOutlined style={{ marginRight: 6 }} />{account ? `${money(task.finance.amountMinor, account.currency)} ${task.finance.type} · ${account.name}${account.provider ? ` · ${account.provider}` : ""}${account.deletedAt ? " (deleted)" : ""}` : `${task.finance.type} · account missing`}</Typography.Text>; })()}
+              {task.finance && (() => { const account = financeAccounts.find((item) => item.id === task.finance?.accountId); return <Typography.Text type="secondary" style={{ fontSize: 12 }}><TransactionOutlined style={{ marginRight: 6 }} />{account ? `${money(task.finance.amountMinor, financeCurrency)} ${task.finance.type} · ${account.name}${account.provider ? ` · ${account.provider}` : ""}${account.deletedAt ? " (deleted)" : ""}` : `${task.finance.type} · account missing`}</Typography.Text>; })()}
             </Flex>
             <TaskSubtasks task={task} date={date} completed={subtasks} disabled={!row || error} readOnly={manage} />
           </div>

@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { fetchExportData } from "@/lib/export-data";
-import { emergencyFund, emergencyFundAverageMonthsOrDefault, emergencyFundMonthsOrDefault, emergencyFundSince, type FinanceAccount } from "@/lib/finance";
+import { emergencyFund, emergencyFundAverageMonthsOrDefault, emergencyFundMonthsOrDefault, emergencyFundSince, financeCurrencyOrDefault, type FinanceAccount } from "@/lib/finance";
 import { monthlyBudgetTotal, type FinanceBudget } from "@/lib/finance-budgets";
 
 export const runtime = "nodejs";
@@ -119,8 +119,9 @@ export async function GET(
       goal,
       period,
       today,
+      financeCurrencyOrDefault(settings.currency),
       settings.emergencyFundUseBudget !== false
-        ? (currency) => monthlyBudgetTotal(Object.values((settings.budgets ?? {}) as Record<string, FinanceBudget>), currency, settings.budgetsJobLossMode === true)
+        ? monthlyBudgetTotal(Object.values((settings.budgets ?? {}) as Record<string, FinanceBudget>), settings.budgetsJobLossMode === true)
         : null,
     );
     const name = profileSnap.get("name");

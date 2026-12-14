@@ -37,7 +37,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
   const { message } = App.useApp();
   const { user } = useAuth();
   const screens = Grid.useBreakpoint();
-  const { financeAccounts: allAccounts, financeAccountsLocked: locked, financeRecords: records, financeCategories, financeLabels, financeReady, financeError, cutoff } = useHealthData();
+  const { financeAccounts: allAccounts, financeAccountsLocked: locked, financeRecords: records, financeCategories, financeLabels, financeCurrency: currency, financeReady, financeError, cutoff } = useHealthData();
   const categoryName = (record: FinanceRecord) => record.type === "transfer" ? "Transfer" : record.type === "debt" ? "Debt" : categoryPath(financeCategories, resolveCategory(financeCategories, record.category));
   const accounts = sortAccounts(allAccounts.filter((account) => !account.deletedAt));
   const ownAccounts = accounts.filter((account) => !isDebtAccount(account));
@@ -58,14 +58,12 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [accountType, setAccountType] = useState("all");
-  const [currency, setCurrency] = useState("all");
   const [statisticsFilter, setStatisticsFilter] = useState("all");
   const [page, setPage] = useState(1);
   const accountNames = new Map(allAccounts.map((account) => [account.id, `${account.name}${account.deletedAt ? " (deleted)" : ""}`]));
   const allRecords = mergeById(records, history.rows);
   const query = search.trim().toLowerCase();
   const filteredAccounts = ownAccounts.filter((account) => (accountType === "all" || account.type === accountType)
-    && (currency === "all" || account.currency === currency)
     && (statisticsFilter === "all" || account.excludeFromStatistics === (statisticsFilter === "excluded"))
     && (!query || `${account.name} ${account.provider ?? ""}`.toLowerCase().includes(query)));
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
@@ -110,8 +108,8 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
     <FinanceEntryRow
       icon={<>{draggable && handle}<AccountBadge account={account} size={20} /></>}
       title={account.name}
-      meta={`${account.type} · ${account.currency}${account.provider ? ` · ${account.provider}` : ""}${isDebtAccount(account) ? ` · ${debtStatus(account)}` : account.excludeFromStatistics ? " · Excluded from statistics" : ""}${isDebtAccount(account) && !draggable ? ` · ${lastDebtRecord.has(account.id) ? `Last record ${dayjs(lastDebtRecord.get(account.id)).format("MMM D, YYYY")}` : "No records yet"}` : ""}`}
-      amount={money(account.balanceMinor, account.currency)}
+      meta={`${account.type}${account.provider ? ` · ${account.provider}` : ""}${isDebtAccount(account) ? ` · ${debtStatus(account, currency)}` : account.excludeFromStatistics ? " · Excluded from statistics" : ""}${isDebtAccount(account) && !draggable ? ` · ${lastDebtRecord.has(account.id) ? `Last record ${dayjs(lastDebtRecord.get(account.id)).format("MMM D, YYYY")}` : "No records yet"}` : ""}`}
+      amount={money(account.balanceMinor, currency)}
       actions={<>
         <Button type="text" size="small" icon={<EditOutlined />} aria-label={`Edit ${account.name}`} onClick={(event) => { event.stopPropagation(); setEditingAccount(account); }} />
         {isDebtAccount(account) ? <Tip title={account.hiddenAt ? "Unhide" : "Hide"}><Button type="text" size="small" icon={account.hiddenAt ? <EyeOutlined /> : <EyeInvisibleOutlined />} aria-label={`${account.hiddenAt ? "Unhide" : "Hide"} ${account.name}`} onClick={(event) => { event.stopPropagation(); toggleHidden(account); }} /></Tip> : <ConfirmDeleteButton ariaLabel={`Delete ${account.name}`} tooltip="Delete account" hint="Tap again to delete this account. Existing records will be kept." onConfirm={() => removeAccount(account)} />}
@@ -132,7 +130,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
         <Typography.Text strong style={{ color: "inherit" }}>{account.name}</Typography.Text>
         {account.provider && <Typography.Text style={{ color: "inherit", opacity: 0.85, fontSize: 12 }}> · {account.provider}</Typography.Text>}
       </div>
-      <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{isDebtAccount(account) ? debtStatus(account) : money(account.balanceMinor, account.currency)}</span>
+      <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{isDebtAccount(account) ? debtStatus(account, currency) : money(account.balanceMinor, currency)}</span>
       {handle}
     </Flex>
   ) : (
@@ -140,14 +138,14 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
               <AccountTypeIcon type={account.type} style={{ position: "absolute", right: -10, bottom: -13, fontSize: 78, opacity: 0.14, pointerEvents: "none" }} />
               <div style={{ position: "relative" }}>
               <Flex gap={8} align="start" justify="space-between"><div style={{ minWidth: 0 }}><Typography.Text strong style={{ display: "block", color: "inherit", overflowWrap: "anywhere" }}>{account.name}</Typography.Text>{account.provider && <Typography.Text style={{ display: "block", color: "inherit", opacity: 0.85, fontSize: 12, overflowWrap: "anywhere" }}>{account.provider}</Typography.Text>}</div><Flex align="center" gap={6} style={{ flexShrink: 0 }}>{account.source === "wise" && <span title="Synced from Wise" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "1px 8px", borderRadius: 999, background: "rgba(0, 0, 0, 0.22)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}><SyncOutlined />Synced</span>}{handle}</Flex></Flex>
-              <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.2, margin: 0, overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>{money(account.balanceMinor, account.currency)}</div>
-              {isDebtAccount(account) && <Typography.Text style={{ display: "block", color: "inherit", opacity: 0.85, fontSize: 12 }}>{debtStatus(account)}</Typography.Text>}
+              <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.2, margin: 0, overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>{money(account.balanceMinor, currency)}</div>
+              {isDebtAccount(account) && <Typography.Text style={{ display: "block", color: "inherit", opacity: 0.85, fontSize: 12 }}>{debtStatus(account, currency)}</Typography.Text>}
               </div>
     </>
   );
   const hiddenCount = debtAccounts.filter((account) => account.hiddenAt).length;
   const people = sortByLatestDebtRecord(debtAccounts
-    .filter((account) => (showHidden || !account.hiddenAt) && (currency === "all" || account.currency === currency) && (!query || account.name.toLowerCase().includes(query))), allRecords);
+    .filter((account) => (showHidden || !account.hiddenAt) && (!query || account.name.toLowerCase().includes(query))), allRecords);
   const accountListCard = (list: FinanceAccount[], tour: string, emptyText: string) => (
     <Card data-tour={tour} styles={{ body: { padding: list.length ? 20 : 24 } }} style={{ boxShadow: token.boxShadowTertiary }}>
             {list.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} /> :
@@ -172,7 +170,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
         icon={<CategoryBadge category={recordBadge(financeCategories, record)} size={20} />}
         title={record.type === "debt" && record.debtAction ? `${DEBT_VERBS[record.debtAction]} ${accountNames.get(record.destinationId ?? "") ?? "Unknown account"}` : categoryName(record)}
         meta={`${accountNames.get(record.accountId) ?? "Unknown account"}${record.destinationId && record.type !== "debt" ? ` → ${accountNames.get(record.destinationId) ?? "Unknown account"}` : ""} · ${dayjs(record.occurredAt).format(withDate ? "MMM D, YYYY · h:mm A" : "h:mm A")}`}
-        amount={`${recordSign(record)}${money(record.amountMinor, record.currency)}`}
+        amount={`${recordSign(record)}${money(record.amountMinor, currency)}`}
         amountColor={recordSign(record) === "+" ? token.colorSuccess : recordSign(record) === "−" ? token.colorError : token.colorText}
         actions={<>
           <Tip title="Duplicate"><Button type="text" size="small" icon={<CopyOutlined />} aria-label={`Duplicate ${categoryName(record)} record`} onClick={() => duplicateRecord(record)} /></Tip>
@@ -208,16 +206,12 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Search</Typography.Text>
                 <Input aria-label="Search people" prefix={<SearchOutlined />} placeholder="Search people…" value={search} onChange={(event) => setSearch(event.target.value)} allowClear />
               </div>
-              <div>
-                <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Currency</Typography.Text>
-                <Select aria-label="Filter people by currency" value={currency} onChange={setCurrency} style={{ width: "100%" }} options={[{ value: "all", label: "All currencies" }, ...[...new Set(debtAccounts.map((account) => account.currency))].map((value) => ({ value, label: value }))]} />
-              </div>
               <Checkbox checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} style={{ height: token.controlHeight, alignItems: "center" }}>Show hidden{hiddenCount ? ` (${hiddenCount})` : ""}</Checkbox>
             </div>
           </Card>
           <div style={{ minWidth: 0 }}>
             <Card data-tour="finance-accounts" styles={{ body: { padding: people.length ? 20 : 24 } }} style={{ boxShadow: token.boxShadowTertiary }}>
-              {people.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={hiddenCount && !showHidden && !query && currency === "all" ? "Everyone is hidden. Turn on Show hidden to see them." : "No one matches these filters."} /> :
+              {people.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={hiddenCount && !showHidden && !query ? "Everyone is hidden. Turn on Show hidden to see them." : "No one matches these filters."} /> :
                 <Flex vertical gap={10}>{people.map((account) => <div key={account.id} role="button" tabIndex={0} aria-label={`Show records with ${account.name}`} onClick={() => setPersonId(account.id)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setPersonId(account.id); } }} className="debt-person-row" style={{ "--row-accent": token.colorPrimary, padding: "14px 16px", borderRadius: token.borderRadius, background: token.colorFillSecondary, opacity: account.hiddenAt ? 0.7 : 1, cursor: "pointer" } as CSSProperties}>{accountRow(account, false)}</div>)}</Flex>}
             </Card>
           </div>
@@ -249,10 +243,6 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Type</Typography.Text>
                 <Select aria-label="Filter accounts by type" value={accountType} onChange={setAccountType} style={{ width: "100%" }} options={[{ value: "all", label: "All account types" }, ...ACCOUNT_TYPES.filter((value) => value !== "Debt").map((value) => ({ value, label: value }))]} />
-              </div>
-              <div>
-                <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Currency</Typography.Text>
-                <Select aria-label="Filter accounts by currency" value={currency} onChange={setCurrency} style={{ width: "100%" }} options={[{ value: "all", label: "All currencies" }, ...[...new Set(ownAccounts.map((account) => account.currency))].map((value) => ({ value, label: value }))]} />
               </div>
               <div>
                 <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Statistics</Typography.Text>
@@ -323,7 +313,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
       {modal === "record" && <FinanceRecordModal defaultType={view === "debts" && debtAccounts.length > 0 ? "debt" : undefined} onClose={() => setModal(null)} onSaved={history.refresh} />}
       {person && <AppModal open title={person.name} onCancel={() => setPersonId(null)} footer={null} width={640}>
         <Flex align="baseline" justify="space-between" gap={8} wrap style={{ marginBottom: 16 }}>
-          <Typography.Text strong style={{ fontSize: 16 }}>{debtStatus(person)}</Typography.Text>
+          <Typography.Text strong style={{ fontSize: 16 }}>{debtStatus(person, currency)}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>{personRecords.length} {personRecords.length === 1 ? "record" : "records"}{!history.ready && !history.error ? " · loading older records…" : ""}</Typography.Text>
         </Flex>
         {history.error && <Alert type="warning" title="Older records could not be loaded." action={<Button size="small" onClick={history.refresh}>Retry</Button>} style={{ marginBottom: 16 }} />}

@@ -1,16 +1,16 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRightOutlined } from "@ant-design/icons";
-import { Alert, Card, Empty, Flex, Select, Spin, Typography, theme } from "antd";
+import { Alert, Card, Empty, Flex, Spin, Typography, theme } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useHealthData } from "@/components/health-data-provider";
 import { useFinanceHistory } from "@/components/use-health-history";
 import { RangeFilter, useDateRange } from "@/components/range-filter";
 import { useIsDark } from "@/components/theme-provider";
-import { currencyDigits, money } from "@/lib/finance";
+import { MINOR_UNITS, money } from "@/lib/finance";
 import { mergeById } from "@/lib/merge-records";
 import { todayKey } from "@/models/users/dailies";
 import { CategoryBadge } from "@/components/finance-category-icon";
@@ -43,9 +43,8 @@ export function FinanceOverview() {
   const { token } = theme.useToken();
   const isDark = useIsDark();
   const mode = isDark ? "dark" : "light";
-  const { financeAccounts, financeRecords, financeCategories, cutoff } = useHealthData();
+  const { financeAccounts, financeRecords, financeCategories, financeCurrency: currency, cutoff } = useHealthData();
   const [range, setRange] = useDateRange("month");
-  const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
   const [rangeStart, rangeEnd] = range;
   const needHistory = rangeStart === null || rangeStart.format("YYYY-MM-DD") < cutoff;
   const history = useFinanceHistory(needHistory, cutoff);
@@ -54,21 +53,15 @@ export function FinanceOverview() {
   const accountById = new Map(included.map((account) => [account.id, account]));
   const all = mergeById(financeRecords, needHistory ? history.rows : []).filter((record) => (record.type === "expense" || record.type === "income") && accountById.has(record.accountId));
 
-  const counts = new Map<string, number>();
-  for (const record of all) counts.set(record.currency, (counts.get(record.currency) ?? 0) + 1);
-  const currencies = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([value]) => value);
-  const currency = currencyChoice && currencies.includes(currencyChoice) ? currencyChoice : currencies[0] ?? included[0]?.currency ?? "PHP";
-
-  const inCurrency = all.filter((record) => record.currency === currency);
   const today = dayjs(todayKey());
-  const earliest = inCurrency.reduce((min, record) => (record.date < min ? record.date : min), today.format("YYYY-MM-DD"));
+  const earliest = all.reduce((min, record) => (record.date < min ? record.date : min), today.format("YYYY-MM-DD"));
   const start = rangeStart ?? dayjs(earliest);
   const end = rangeEnd;
   const startKey = start.format("YYYY-MM-DD");
   const endKey = end.format("YYYY-MM-DD");
-  const records = inCurrency.filter((record) => record.date >= startKey && record.date <= endKey);
+  const records = all.filter((record) => record.date >= startKey && record.date <= endKey);
 
-  const scale = 10 ** currencyDigits(currency);
+  const scale = MINOR_UNITS;
   const income = records.filter((record) => record.type === "income").reduce((sum, record) => sum + record.amountMinor, 0);
   const expense = records.filter((record) => record.type === "expense").reduce((sum, record) => sum + record.amountMinor, 0);
   const net = income - expense;
@@ -124,11 +117,10 @@ export function FinanceOverview() {
         <Typography.Title level={2} style={{ fontSize: 18, margin: 0 }}>Analytics</Typography.Title>
         <Flex align="center" gap={10} wrap justify="flex-end">
           <RangeFilter range={range} onChange={setRange} ariaLabel="Finance date range" thisMonth />
-          {currencies.length > 1 && <Select aria-label="Analytics currency" value={currency} onChange={setCurrencyChoice} options={currencies.map((value) => ({ value, label: value }))} style={{ width: 100 }} />}
         </Flex>
       </Flex>
       <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: -8 }}>
-        {start.format("MMM D, YYYY")} – {end.format("MMM D, YYYY")} · {currency} · Transfers, debts, and excluded accounts aren’t counted
+        {start.format("MMM D, YYYY")} – {end.format("MMM D, YYYY")} · Transfers, debts, and excluded accounts aren’t counted
       </Typography.Paragraph>
       {needHistory && history.error && <Alert type="warning" title="Older records could not be loaded, so this range may be incomplete." style={{ marginBottom: 16 }} />}
 

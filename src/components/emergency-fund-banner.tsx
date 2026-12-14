@@ -15,8 +15,9 @@ import { todayKey } from "@/models/users/dailies";
 export function EmergencyFundBanner() {
   const { message } = App.useApp();
   const { user } = useAuth();
-  const { financeAccounts, financeRecords, financeBudgets, financeJobLossMode, financeEmergencyFundMonths: goal, financeEmergencyFundAverageMonths: period, financeEmergencyFundUseBudget: useBudget } = useHealthData();
-  const fund = emergencyFund(financeAccounts, financeRecords, goal, period, todayKey(), useBudget ? (currency) => monthlyBudgetTotal(financeBudgets, currency, financeJobLossMode) : null);
+  const { financeAccounts, financeRecords, financeBudgets, financeJobLossMode, financeEmergencyFundMonths: goal, financeEmergencyFundAverageMonths: period, financeEmergencyFundUseBudget: useBudget, financeCurrency } = useHealthData();
+  const monthlyBudget = monthlyBudgetTotal(financeBudgets, financeJobLossMode);
+  const fund = emergencyFund(financeAccounts, financeRecords, goal, period, todayKey(), financeCurrency, useBudget ? monthlyBudget : null);
   if (!fund) return null;
   const chooseGoal = (months: number) => {
     if (user) void setEmergencyFundMonths(user.uid, months).catch(() => message.error("Could not save your emergency fund goal."));
@@ -24,7 +25,7 @@ export function EmergencyFundBanner() {
   const choosePeriod = (basis: "budget" | number) => {
     if (user) void setEmergencyFundBasis(user.uid, basis).catch(() => message.error("Could not save your averaging period."));
   };
-  const hasMonthlyBudget = monthlyBudgetTotal(financeBudgets, fund.currency, financeJobLossMode) !== null;
+  const hasMonthlyBudget = monthlyBudget !== null;
   return <EmergencyFundCard fund={fund} onGoal={chooseGoal} onPeriod={choosePeriod} hasMonthlyBudget={hasMonthlyBudget} />;
 }
 
@@ -43,8 +44,8 @@ export function EmergencyFundCard({ fund, onGoal, onPeriod, ownerName, hasMonthl
   const accountCount = `${count} ${count === 1 ? "account" : "accounts"}`;
   const whose = ownerName ? `${ownerName}'s` : "your";
   const targetTip = `${ownerName ? `${ownerName}'s` : "Your"} balance is ${targetPercent}% of the target. Target = ${byBudget ? "monthly budget" : "average monthly spending"} × ${monthsText(goal)} goal.`;
-  const divisor = byBudget ? `${whose} monthly budgets in ${currency} added up, with budgets frozen by Jobless Mode counted as zero` : `${whose} average monthly spending from those accounts over the last ${monthsCovered === 1 ? "full month" : `${monthsCovered} full months`} (up to ${monthsText(period)}, not counting this month)`;
-  const formula = `Total balance of ${whose} ${accountCount} in ${currency} that count toward statistics ÷ ${divisor}. ${ownerName ? `${ownerName}'s` : "Your"} goal is ${monthsText(goal)}: reaching it is healthy, at least half of it is building, and under half is low.`;
+  const divisor = byBudget ? `${whose} monthly budgets added up, with budgets frozen by Jobless Mode counted as zero` : `${whose} average monthly spending from those accounts over the last ${monthsCovered === 1 ? "full month" : `${monthsCovered} full months`} (up to ${monthsText(period)}, not counting this month)`;
+  const formula = `Total balance of ${whose} ${accountCount} that count toward statistics ÷ ${divisor}. ${ownerName ? `${ownerName}'s` : "Your"} goal is ${monthsText(goal)}: reaching it is healthy, at least half of it is building, and under half is low.`;
   const pillStyle = { color: "inherit", fontWeight: 600, background: "rgba(0, 0, 0, 0.22)", borderRadius: 999, paddingInline: 10 };
   const staticPill = { ...pillStyle, display: "inline-flex", alignItems: "center", height: 24, fontSize: 14 };
 

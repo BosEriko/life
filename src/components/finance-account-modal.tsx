@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { App, AutoComplete, Button, Checkbox, Flex, Form, Input, InputNumber, Segmented, Select, ColorPicker } from "antd";
+import { App, AutoComplete, Button, Checkbox, Flex, Form, Input, InputNumber, Segmented, Select, ColorPicker, Typography } from "antd";
 import { DeleteOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons";
 import { AppModal } from "@/components/app-modal";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
-import { ACCOUNT_TYPES, CURRENCIES, accountValidation, currencyDigits, isDebtAccount, money, toMinor, type FinanceAccount } from "@/lib/finance";
+import { ACCOUNT_TYPES, accountValidation, isDebtAccount, MINOR_UNITS, money, toMinor, type FinanceAccount } from "@/lib/finance";
 import { getWiseStatus, linkWiseAccount, type WiseStatus } from "@/models/wise";
 import { deleteFinanceAccount, editFinanceAccount, saveFinanceAccount, setFinanceAccountHidden } from "@/models/users/finance";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
@@ -20,19 +20,17 @@ export function FinanceAccountModal({ initial = null, defaultType, onClose }: { 
   const [name, setName] = useState(initial?.name ?? "");
   const [color, setColor] = useState(initial?.color ?? "#326647");
   const [type, setType] = useState(initial?.type ?? defaultType ?? "Cash");
-  const [currency, setCurrency] = useState(initial?.currency ?? "PHP");
-  const [amount, setAmount] = useState<number | null>(initial ? initial.initialMinor / 10 ** currencyDigits(initial.currency) : 0);
+  const [amount, setAmount] = useState<number | null>(initial ? initial.initialMinor / MINOR_UNITS : 0);
   const [owed, setOwed] = useState<"owe" | "owed">(initial && initial.initialMinor > 0 ? "owed" : "owe");
   const [excluded, setExcluded] = useState(initial?.excludeFromStatistics ?? false);
   const [provider, setProvider] = useState(initial?.provider ?? "");
-  const { financeAccounts } = useHealthData();
+  const { financeAccounts, financeCurrency: currency } = useHealthData();
   const debt = isDebtAccount({ type });
   const personForm = initial ? isDebtAccount(initial) : defaultType === "Debt";
   const typeOptions = ACCOUNT_TYPES.filter((value) => value !== "Debt" && (value !== "Wise" || type === "Wise"));
   const linkedBefore = initial?.source === "wise";
   const [wiseStatus, setWiseStatus] = useState<WiseStatus | null>(null);
   const [wiseOn, setWiseOn] = useState(linkedBefore);
-  const [wiseCurrency, setWiseCurrency] = useState<string | null>(linkedBefore ? initial!.currency : null);
   useEffect(() => {
     if (!user || personForm) return;
     let active = true;
@@ -40,7 +38,10 @@ export function FinanceAccountModal({ initial = null, defaultType, onClose }: { 
     return () => { active = false; };
   }, [user, personForm]);
   const wiseLinks = wiseStatus?.connected ? wiseStatus.links : {};
-  const wiseBalances = wiseStatus?.connected ? wiseStatus.balances ?? [] : [];
+  const wiseBalance = wiseStatus?.connected ? wiseStatus.balances?.find((balance) => balance.currency === currency) : undefined;
+  const wiseLinkedNow = wiseStatus?.connected ? !!initial && wiseLinks[currency] === initial.id : linkedBefore;
+  const wiseOwner = wiseLinks[currency] && !wiseLinkedNow ? financeAccounts.find((account) => account.id === wiseLinks[currency] && !account.deletedAt) : undefined;
+  const wiseProblem = wiseLinkedNow ? null : wiseOwner ? `Your Wise ${currency} balance is already linked to ${wiseOwner.name}.` : wiseStatus?.connected && !wiseBalance ? `Your Wise has no ${currency} balance. Only a balance in your finance currency can sync.` : null;
   const wiseAvailable = wiseStatus?.connected === true || linkedBefore;
   const syncing = wiseOn && wiseAvailable;
   const knownProviders = [...new Set(financeAccounts.map((account) => account.provider?.trim()).filter((value): value is string => !!value))];
@@ -59,20 +60,18 @@ export function FinanceAccountModal({ initial = null, defaultType, onClose }: { 
   }
   function save() {
     if (!user) return;
-    if (syncing && !wiseCurrency) { message.error("Choose which Wise balance to sync."); return; }
+    if (syncing && wiseProblem) { message.error(wiseProblem); return; }
     const signed = amount === null ? null : debt ? (owed === "owe" ? -Math.abs(amount) : Math.abs(amount)) : amount;
-    const accountCurrency = syncing ? wiseCurrency! : currency;
-    const initialMinor = syncing ? initial?.initialMinor ?? 0 : signed === null ? NaN : toMinor(signed, accountCurrency);
+    const initialMinor = syncing ? initial?.initialMinor ?? 0 : signed === null ? NaN : toMinor(signed);
     const accountType = syncing ? "Wise" : type;
-    const account: FinanceAccount = { id: initial?.id ?? crypto.randomUUID(), name, color, type: accountType, currency: accountCurrency, initialMinor, balanceMinor: initialMinor, excludeFromStatistics: debt || excluded, provider };
+    const account: FinanceAccount = { id: initial?.id ?? crypto.randomUUID(), name, color, type: accountType, initialMinor, balanceMinor: initialMinor, excludeFromStatistics: debt || excluded, provider };
     const error = accountValidation(account);
     if (error) { message.error(error); return; }
-    const linkTo = syncing ? wiseCurrency : null;
-    const relink = linkTo !== (linkedBefore ? initial!.currency : null);
+    const relink = syncing !== wiseLinkedNow;
     const operation = (initial ? editFinanceAccount(user.uid, account, initial) : saveFinanceAccount(user.uid, account))
-      .then(() => relink ? linkWiseAccount(user, account.id, linkTo).catch((linkError: Error) => message.error(linkError.message)) : undefined);
+      .then(() => relink ? linkWiseAccount(user, account.id, syncing).catch((linkError: Error) => message.error(linkError.message)) : undefined);
     void operation.catch(() => message.error(initial && initialMinor !== initial.initialMinor ? "Could not update the initial amount. Connect to the internet and try again." : "Could not save the account."));
-    if (relink && linkTo) message.loading({ key: "wise-link", content: "Linking to Wise and importing your activity…", duration: 3 });
+    if (relink && syncing) message.loading({ key: "wise-link", content: "Linking to Wise and importing your activity…", duration: 3 });
     onClose();
     if (initial && initialMinor !== initial.initialMinor) message.info("Updating the initial amount…");
     else message.success(navigator.onLine ? `${debt ? "Person" : "Account"} ${initial ? "updated" : "added"}.` : `${debt ? "Person" : "Account"} saved offline. It will sync when you reconnect.`);
@@ -87,32 +86,15 @@ export function FinanceAccountModal({ initial = null, defaultType, onClose }: { 
       <Form.Item label="Color" required><Input aria-label="Account color" value={color} onChange={(event) => setColor(event.target.value)} maxLength={7} prefix={<ColorPicker size="small" aria-label="Pick account color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#326647"} disabledAlpha presets={[{ label: "Colors", colors: ["#326647", ...LABEL_COLORS] }]} onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} />} placeholder="#326647" /></Form.Item>
       {!personForm && <Form.Item label="Sync with"><Select aria-label="Sync with" value={wiseOn ? "wise" : "none"} onChange={(value) => { const on = value === "wise"; setWiseOn(on); if (!on && type === "Wise") setType("Bank account"); }}
         options={[{ value: "none", label: "None" }, { value: "wise", disabled: !wiseAvailable, label: wiseAvailable ? "Wise" : "Wise · connect it in Profile › Finance first" }]} /></Form.Item>}
-      {!personForm && syncing && <Form.Item label="Wise balance" required>
-        <Select aria-label="Wise balance" placeholder={wiseStatus === null ? "Loading your Wise balances…" : "Choose a Wise balance"} loading={wiseStatus === null} value={wiseCurrency ?? undefined} onChange={setWiseCurrency}
-          optionLabelProp="title"
-          options={(wiseBalances.length ? wiseBalances : wiseCurrency ? [{ currency: wiseCurrency, amountMinor: null }] : []).map((balance) => {
-            const owner = wiseLinks[balance.currency] && wiseLinks[balance.currency] !== initial?.id ? financeAccounts.find((account) => account.id === wiseLinks[balance.currency] && !account.deletedAt) : undefined;
-            const wrongCurrency = !!initial && initial.currency !== balance.currency;
-            const amount = balance.amountMinor !== null ? money(balance.amountMinor, balance.currency) : null;
-            const note = owner ? `Linked to ${owner.name}` : wrongCurrency ? `This account is in ${initial!.currency}` : null;
-            return {
-              value: balance.currency,
-              disabled: !!owner || wrongCurrency,
-              title: `${balance.currency} balance${amount ? ` · ${amount}` : ""}`,
-              label: <div style={{ padding: "2px 0", lineHeight: 1.4 }}>
-                <Flex justify="space-between" gap={12}><span>{balance.currency} balance</span>{amount && <span style={{ fontVariantNumeric: "tabular-nums" }}>{amount}</span>}</Flex>
-                {note && <div style={{ fontSize: 12 }}>{note}</div>}
-              </div>,
-            };
-          })} />
+      {!personForm && syncing && <Form.Item label="Wise balance">
+        {wiseProblem ? <Typography.Text type="danger">{wiseProblem}</Typography.Text> : wiseStatus === null ? <Typography.Text type="secondary">Loading your Wise balance…</Typography.Text> : <Flex justify="space-between" gap={12}><span>{currency} balance</span>{wiseBalance && <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(wiseBalance.amountMinor, currency)}</span>}</Flex>}
       </Form.Item>}
       {!personForm && !syncing && <Form.Item label="Account type" required><Select aria-label="Account type" value={type} onChange={setType} options={typeOptions.map((value) => ({ value, label: <span><AccountTypeIcon type={value} style={{ marginRight: 8 }} />{value}</span> }))} /></Form.Item>}
-      {!syncing && <Form.Item label="Currency" required extra={initial ? "Currency stays fixed to preserve existing records." : undefined}><Select aria-label="Account currency" showSearch disabled={!!initial} value={currency} onChange={setCurrency} options={CURRENCIES.map((value) => ({ value, label: value }))} /></Form.Item>}
       {!syncing && <Form.Item label={debt ? "Starting balance" : "Initial amount"} required extra={initial ? "Changing the initial amount adjusts the balance and requires an internet connection." : undefined}>
         {debt ? <>
-          <InputNumber aria-label="Initial amount" value={amount === null ? null : Math.abs(amount)} onChange={setAmount} min={0} precision={currencyDigits(currency)} style={{ width: "100%" }} prefix={owed === "owe" ? "−" : "+"} suffix={currency} />
+          <InputNumber aria-label="Initial amount" value={amount === null ? null : Math.abs(amount)} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} prefix={owed === "owe" ? "−" : "+"} suffix={currency} />
           <Segmented block aria-label="Who owes whom" value={owed} onChange={setOwed} options={[{ value: "owe", label: "I owe them" }, { value: "owed", label: "They owe me" }]} style={{ marginTop: 8 }} />
-        </> : <InputNumber aria-label="Initial amount" value={amount} onChange={setAmount} precision={currencyDigits(currency)} style={{ width: "100%" }} suffix={currency} />}
+        </> : <InputNumber aria-label="Initial amount" value={amount} onChange={setAmount} precision={2} style={{ width: "100%" }} suffix={currency} />}
       </Form.Item>}
       {!debt && <Form.Item><Checkbox checked={excluded} onChange={(event) => setExcluded(event.target.checked)}>Exclude from statistics</Checkbox></Form.Item>}
     </Form>

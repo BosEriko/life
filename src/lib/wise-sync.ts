@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { FieldPath, FieldValue, type DocumentReference } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { balanceChanges, CURRENCIES, isDebtAccount, toMinor, wiseRecord, type FinanceAccount, type FinanceRecord, type WiseActivity } from "@/lib/finance";
+import { balanceChanges, CURRENCIES, financeCurrencyOrDefault, isDebtAccount, matchingWiseLinks, toMinor, wiseRecord, type FinanceAccount, type FinanceRecord, type WiseActivity } from "@/lib/finance";
 
 const API = "https://api.wise.com";
 const FIRST_SYNC_DAYS = 365;
@@ -42,23 +42,30 @@ export async function wiseProfileId(token: string) {
 
 export async function wiseBalances(connection: WiseConnection) {
   const balances = await wiseGet<{ currency: string; amount: { value: number } }[]>(connection.token, `/v4/profiles/${connection.profileId}/balances?types=STANDARD`);
-  return balances.filter((balance) => CURRENCIES.includes(balance.currency)).map((balance) => ({ currency: balance.currency, amountMinor: toMinor(balance.amount.value, balance.currency) }));
+  return balances.filter((balance) => CURRENCIES.includes(balance.currency)).map((balance) => ({ currency: balance.currency, amountMinor: toMinor(balance.amount.value) }));
 }
 
-export async function linkWiseAccount(uid: string, accountId: string, currency: string | null) {
+export async function linkWiseAccount(uid: string, accountId: string, linked: boolean) {
   const connection = await readWiseConnection(uid);
   if (!connection) throw new WiseError("Connect Wise in Settings first.");
-  const account = ((await settingsRef(uid).get()).data()?.accounts ?? {})[accountId] as FinanceAccount | undefined;
+  const settings = (await settingsRef(uid).get()).data();
+  const account = (settings?.accounts ?? {})[accountId] as FinanceAccount | undefined;
   if (!account || account.deletedAt || isDebtAccount(account)) throw new WiseError("That account can't be linked to Wise.");
-  if (currency !== null && account.currency !== currency) throw new WiseError(`This account is in ${account.currency}, so it can only sync your Wise ${account.currency} balance.`);
-  const links = Object.fromEntries(Object.entries(connection.accounts).filter(([key, id]) => id !== accountId && key !== currency));
-  const unlinked = Object.entries(connection.accounts).filter(([key, id]) => id !== accountId && key === currency).map(([, id]) => id);
-  if (currency !== null) links[currency] = accountId;
-  await connectionRef(uid).update({ accounts: links, ...(currency !== null ? { syncedThrough: null, lastSyncedAt: null } : {}) });
-  const sources: Record<string, unknown> = { [`accounts.${accountId}.source`]: currency === null ? null : "wise" };
+  const currency = financeCurrencyOrDefault(settings?.currency);
+  const links = Object.fromEntries(Object.entries(connection.accounts).filter(([key, id]) => id !== accountId && !(linked && key === currency)));
+  const unlinked = Object.entries(connection.accounts).filter(([key, id]) => linked && id !== accountId && key === currency).map(([, id]) => id);
+  if (linked) links[currency] = accountId;
+  await connectionRef(uid).update({ accounts: links, ...(linked ? { syncedThrough: null, lastSyncedAt: null } : {}) });
+  const sources: Record<string, unknown> = { [`accounts.${accountId}.source`]: linked ? "wise" : null };
   for (const id of unlinked) sources[`accounts.${id}.source`] = null;
   await settingsRef(uid).update(sources);
-  if (currency !== null) await syncWise(uid, { force: true });
+  if (linked) await syncWise(uid, { force: true });
+}
+
+async function clearWiseSources(uid: string, ids: string[]) {
+  if (ids.length === 0) return;
+  const [first, ...rest] = ids.flatMap((id) => [new FieldPath("accounts", id, "source"), null]);
+  await settingsRef(uid).update(first as FieldPath, rest[0], ...rest.slice(1));
 }
 
 export async function readWiseConnection(uid: string) {
@@ -66,8 +73,9 @@ export async function readWiseConnection(uid: string) {
   if (!snap.exists) return null;
   const connection = snap.data() as WiseConnection;
   if (Object.keys(connection.accounts).length === 0) return connection;
-  const accounts = ((await settingsRef(uid).get()).data()?.accounts ?? {}) as Record<string, FinanceAccount>;
-  const live = Object.fromEntries(Object.entries(connection.accounts).filter(([currency, id]) => accounts[id] && !accounts[id].deletedAt && accounts[id].currency === currency));
+  const settings = (await settingsRef(uid).get()).data();
+  const { live, dropped } = matchingWiseLinks(connection.accounts, (settings?.accounts ?? {}) as Record<string, FinanceAccount>, financeCurrencyOrDefault(settings?.currency));
+  await clearWiseSources(uid, dropped);
   if (Object.keys(live).length !== Object.keys(connection.accounts).length) await connectionRef(uid).update({ accounts: live });
   return { ...connection, accounts: live };
 }
@@ -92,10 +100,7 @@ export async function removeWiseConnection(uid: string) {
   if (!connection) return;
   const settings = (await settingsRef(uid).get()).data()?.accounts ?? {};
   const ids = Object.values(connection.accounts).filter((id) => settings[id]);
-  if (ids.length > 0) {
-    const [first, ...rest] = ids.flatMap((id) => [new FieldPath("accounts", id, "source"), null]);
-    await settingsRef(uid).update(first as FieldPath, rest[0], ...rest.slice(1));
-  }
+  await clearWiseSources(uid, ids);
   await connectionRef(uid).delete();
 }
 
@@ -172,17 +177,15 @@ async function runSync(uid: string, connection: WiseConnection, now: Date) {
   ]);
   const timezone = typeof profileSnap.get("timezone") === "string" ? (profileSnap.get("timezone") as string) : null;
   const existingAccounts = (settingsSnap.data()?.accounts ?? {}) as Record<string, FinanceAccount>;
-  const accounts: Record<string, string> = {};
+  const { live: accounts, dropped } = matchingWiseLinks(connection.accounts, existingAccounts, financeCurrencyOrDefault(settingsSnap.data()?.currency));
+  await clearWiseSources(uid, dropped);
   const live: Record<string, string> = {};
   const targets = new Map<string, number>();
-  for (const [currency, id] of Object.entries(connection.accounts)) {
-    const account = existingAccounts[id];
-    if (!account || account.deletedAt || account.currency !== currency) continue;
-    accounts[currency] = id;
+  for (const [currency, id] of Object.entries(accounts)) {
     const balance = balances.find((item) => item.currency === currency);
     if (!balance) continue;
     live[currency] = id;
-    targets.set(id, toMinor(balance.amount.value, currency));
+    targets.set(id, toMinor(balance.amount.value));
   }
 
   if (targets.size === 0) return { accounts, added: 0, updated: 0, removed: 0 };

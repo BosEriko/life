@@ -4,7 +4,7 @@ export const BUDGET_PERIODS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
 export const BUDGET_PERIOD_LABELS: Record<BudgetPeriod, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 
-export type FinanceBudget = { id: string; name: string; color: string; icon: string; amountMinor: number; currency: string; period: BudgetPeriod; categoryIds: string[]; accountIds: string[]; labels: string[]; fixed: boolean; freezable?: boolean; deadlineDay?: number | null; order: number };
+export type FinanceBudget = { id: string; name: string; color: string; icon: string; amountMinor: number; period: BudgetPeriod; categoryIds: string[]; accountIds: string[]; labels: string[]; fixed: boolean; freezable?: boolean; deadlineDay?: number | null; order: number };
 
 export type BudgetScope = { categoryIdsOf: (category: string) => string[]; defaultAccountIds: Set<string> };
 
@@ -37,8 +37,8 @@ export function budgetPeriodBounds(period: BudgetPeriod, today: string, offset =
   return { start: `${year}-01-01`, end: `${year}-12-31` };
 }
 
-export function monthlyBudgetTotal(budgets: Pick<FinanceBudget, "period" | "currency" | "amountMinor" | "freezable">[], currency: string, jobLossMode: boolean) {
-  const monthly = budgets.filter((budget) => budget.period === "monthly" && budget.currency === currency);
+export function monthlyBudgetTotal(budgets: Pick<FinanceBudget, "period" | "amountMinor" | "freezable">[], jobLossMode: boolean) {
+  const monthly = budgets.filter((budget) => budget.period === "monthly");
   return monthly.length ? monthly.reduce((sum, budget) => sum + effectiveBudget(budget, jobLossMode).amountMinor, 0) : null;
 }
 
@@ -50,15 +50,15 @@ export function effectiveBudget<T extends Pick<FinanceBudget, "freezable" | "amo
   return isFrozen(budget, jobLossMode) ? { ...budget, amountMinor: 0 } : budget;
 }
 
-export function budgetMatches(budget: FinanceBudget, record: Pick<FinanceRecord, "type" | "currency" | "accountId" | "category" | "labels">, scope: BudgetScope) {
-  if (record.type !== "expense" || record.currency !== budget.currency) return false;
+export function budgetMatches(budget: FinanceBudget, record: Pick<FinanceRecord, "type" | "accountId" | "category" | "labels">, scope: BudgetScope) {
+  if (record.type !== "expense") return false;
   if (budget.accountIds.length ? !budget.accountIds.includes(record.accountId) : !scope.defaultAccountIds.has(record.accountId)) return false;
   if (budget.categoryIds.length && !scope.categoryIdsOf(record.category).some((id) => budget.categoryIds.includes(id))) return false;
   if (budget.labels.length && !record.labels.some((label) => budget.labels.includes(label))) return false;
   return true;
 }
 
-export function budgetRecords<T extends Pick<FinanceRecord, "type" | "currency" | "accountId" | "category" | "labels" | "date">>(budget: FinanceBudget, records: T[], start: string, end: string, scope: BudgetScope) {
+export function budgetRecords<T extends Pick<FinanceRecord, "type" | "accountId" | "category" | "labels" | "date">>(budget: FinanceBudget, records: T[], start: string, end: string, scope: BudgetScope) {
   return records.filter((record) => record.date >= start && record.date <= end && budgetMatches(budget, record, scope));
 }
 
@@ -115,12 +115,10 @@ export function budgetValidation(budget: FinanceBudget, accounts: FinanceAccount
   if (!budget.icon || budget.icon.length > 60) return "Choose an icon.";
   if (!Number.isSafeInteger(budget.amountMinor) || budget.amountMinor <= 0) return "Enter an amount greater than zero.";
   if (!BUDGET_PERIODS.includes(budget.period)) return "Choose a period.";
-  if (!/^[A-Z]{3}$/.test(budget.currency)) return "Choose a currency.";
   if (budget.categoryIds.length > 100 || budget.accountIds.length > 50 || budget.labels.length > 50) return "Pick fewer categories, accounts or labels.";
   for (const id of budget.accountIds) {
     const account = accounts.find((item) => item.id === id);
     if (!account || account.deletedAt || account.type === "Debt") return "Choose your own accounts.";
-    if (account.currency !== budget.currency) return "All accounts in a budget must use the same currency.";
   }
   if (budget.deadlineDay != null && (!Number.isInteger(budget.deadlineDay) || budget.deadlineDay < 1 || budget.deadlineDay > 31)) return "Choose a deadline day from 1 to 31.";
   if (!Number.isFinite(budget.order)) return "Enter a valid order.";
