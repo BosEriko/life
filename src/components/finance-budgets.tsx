@@ -27,7 +27,7 @@ import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-lab
 import { FinanceRecordModal, accountOption } from "@/components/finance-record-modal";
 import { accountTextColor, averageMonthlySpending, EMERGENCY_FUND_AVERAGE_MONTHS, FINANCE_STATUS_COLORS, surfaceColor, isDebtAccount, MINOR_UNITS, money, sortAccounts, toMinor, type FinanceAccount, type FinanceRecord } from "@/lib/finance";
 import { categoryPath, mainCategory, resolveCategory, type FinanceCategory } from "@/lib/finance-categories";
-import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetDaysLeft, budgetValidation, effectiveBudget, isFrozen, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
+import { BUDGET_PERIOD_LABELS, BUDGET_PERIODS, budgetMatches, budgetPeriodBounds, budgetOverlaps, budgetProgress, budgetRecords, budgetDaysLeft, budgetValidation, effectiveBudget, isFrozen, type BudgetPeriod, type BudgetScope, type BudgetStatus, type FinanceBudget } from "@/lib/finance-budgets";
 import { mergeById } from "@/lib/merge-records";
 import { deleteFinanceBudget, deleteFinanceRecord, reorderFinanceBudgets, saveFinanceBudget, setEmergencyFundAverageMonths, setFinanceBudgetsLocked, setFinanceJobLossMode } from "@/models/users/finance";
 import { todayKey } from "@/models/users/dailies";
@@ -222,6 +222,7 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
   const [fixed, setFixed] = useState(initial.fixed);
   const [freezable, setFreezable] = useState(initial.freezable === true);
   const [deadlineDay, setDeadlineDay] = useState<number | null>(initial.deadlineDay ?? null);
+  const labelBudgets = financeBudgets.filter((budget) => budget.id !== initial.id && budget.period === period && budget.labels.length > 0).map((budget) => budget.name);
   const lostFilters = initial.categoryIds.length + initial.accountIds.length > 0 && existing && categoryIds.length + accountIds.length < initial.categoryIds.length + initial.accountIds.length;
   function save() {
     if (!user) return;
@@ -238,6 +239,15 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
       <Form.Item label="Name" required><Input aria-label="Budget name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus prefix={<CategoryBadge category={{ color, icon }} />} /></Form.Item>
       <Form.Item label="Period" required><Segmented block value={period} onChange={(value) => setPeriod(value as BudgetPeriod)} options={BUDGET_PERIODS.map((value) => ({ value, label: BUDGET_PERIOD_LABELS[value] }))} /></Form.Item>
       <Form.Item label="Amount" required><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={2} style={{ width: "100%" }} suffix={currency} /></Form.Item>
+      <Alert
+        type="info"
+        showIcon
+        title={labels.length ? "Labels win: this budget comes first" : "Label budgets come first"}
+        description={labels.length
+          ? "Each record counts in only one budget per period. A record with one of these labels counts here, not in a category budget. If it fits two label budgets, the one higher in your list gets it."
+          : `Each record counts in only one budget per period. If a record also fits a label budget${labelBudgets.length ? ` (${labelBudgets.join(", ")})` : ""}, it counts there, not here.`}
+        style={{ marginBottom: 24 }}
+      />
       <Form.Item label="Categories" extra="Leave empty to count every category. Picking a main category includes its subcategories."><CategoryMultiSelect ariaLabel="Budget categories" value={categoryIds} onChange={setCategoryIds} placeholder="All categories" /></Form.Item>
       <Form.Item label="Accounts" extra={accountIds.length ? "Only these accounts count." : "Leave empty to count every account included in statistics."}>
         <Select mode="multiple" aria-label="Budget accounts" value={accountIds} onChange={setAccountIds} placeholder="All accounts" allowClear optionFilterProp="search" options={ownAccounts.map((account) => ({ value: account.id, search: account.name, label: accountOption(account) }))} />
@@ -256,7 +266,7 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
   const { token } = theme.useToken();
   const isDark = useIsDark();
   const statusColor = useStatusColor();
-  const { financeRecords, financeJobLossMode, financeCurrency: currency, cutoff } = useHealthData();
+  const { financeRecords, financeBudgets, financeJobLossMode, financeCurrency: currency, cutoff } = useHealthData();
   const frozen = isFrozen(saved, financeJobLossMode);
   const budget = effectiveBudget(saved, financeJobLossMode);
   const scope = useBudgetScope();
@@ -265,7 +275,9 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
   const { start, end } = budgetPeriodBounds(budget.period, date, offset);
   const needHistory = start < cutoff;
   const history = useFinanceHistory(needHistory, cutoff);
-  const records = budgetRecords(budget, mergeById(financeRecords, needHistory ? history.rows : []), start, end, scope).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id));
+  const allRecords = mergeById(financeRecords, needHistory ? history.rows : []);
+  const overlaps = budgetOverlaps(budget, financeBudgets, allRecords, start, end, scope);
+  const records = budgetRecords(budget, financeBudgets, allRecords, start, end, scope).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id));
   const spent = records.reduce((sum, record) => sum + record.amountMinor, 0);
   const progress = budgetProgress(budget, spent, start, end, today, MINOR_UNITS);
   const scale = MINOR_UNITS;
@@ -306,6 +318,9 @@ function BudgetRecordsModal({ budget: saved, date, onClose }: { budget: FinanceB
         <PaceLine budget={budget} progress={progress} frozen={frozen} />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{records.length} {records.length === 1 ? "record" : "records"}{needHistory && !history.ready && !history.error ? " · loading older records…" : ""}</Typography.Text>
       </Flex>
+      {overlaps.length > 0 && <Flex vertical gap={4} style={{ marginBottom: 16 }}>{overlaps.map((overlap) => (
+        <Typography.Text key={overlap.budget.id} type="secondary" style={{ fontSize: 12, overflowWrap: "anywhere" }}>{money(overlap.amountMinor, currency)} from {overlap.count} {overlap.count === 1 ? "record" : "records"} counted in {overlap.budget.name}</Typography.Text>
+      ))}</Flex>}
       {chart.length > 0 && records.length > 0 && <div style={{ marginBottom: 16 }}><BudgetPaceChart data={chart} currency={currency} colors={[budget.color, token.colorTextTertiary, statusColor(progress.status)]} isDark={isDark} /></div>}
       {needHistory && history.error && <Alert type="warning" title="Older records could not be loaded." action={<Button size="small" onClick={history.refresh}>Retry</Button>} style={{ marginBottom: 16 }} />}
       <RecordList records={records} onChanged={history.refresh} />
@@ -441,7 +456,7 @@ export function FinanceBudgets() {
   const viewRecords = needHistory ? mergeById(financeRecords, history.rows) : financeRecords;
   const progressOf = (budget: FinanceBudget) => {
     const { start, end } = budgetPeriodBounds(budget.period, viewDate);
-    const spent = budgetRecords(budget, viewRecords, start, end, scope).reduce((sum, record) => sum + record.amountMinor, 0);
+    const spent = budgetRecords(budget, budgets, viewRecords, start, end, scope).reduce((sum, record) => sum + record.amountMinor, 0);
     return { spent, start, end, frozen: isFrozen(budget, jobLossMode), progress: budgetProgress(effectiveBudget(budget, jobLossMode), spent, start, end, today, MINOR_UNITS) };
   };
   const freezableCount = budgets.filter((budget) => budget.freezable === true).length;
@@ -468,7 +483,7 @@ export function FinanceBudgets() {
   };
   const TotalIcon = totalProgress.status === "over" ? WarningOutlined : totalProgress.status === "at-risk" ? ExclamationCircleOutlined : CheckCircleOutlined;
   const pillStyle = { color: "inherit", fontWeight: 600, background: "rgba(0, 0, 0, 0.22)", borderRadius: 999, paddingInline: 10 };
-  const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets. A record that fits more than one budget is counted in each.${spendingView ? ` Outside budgets is spending this month that isn't in any of these budgets. Average spending is all your spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
+  const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets. A record that fits more than one budget is counted once: label budgets come first, then the closest category, then the order of your list.${spendingView ? ` Outside budgets is spending this month that isn't in any of these budgets. Average spending is all your spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
   const counts = { "on-track": 0, "at-risk": 0, over: 0, flexible: 0 };
   const listedStatus = (budget: FinanceBudget): keyof typeof counts | null => { const status = states.get(budget.id)?.progress.status; if (!status || status === "under") return null; return budget.fixed && status === "on-track" ? "flexible" : status; };
   for (const budget of budgets) { const status = listedStatus(budget); if (status) counts[status] += 1; }

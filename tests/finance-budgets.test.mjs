@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { budgetMatches, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, daysInclusive, monthlyBudgetTotal } from "../src/lib/finance-budgets.ts";
+import { budgetMatches, budgetOverlaps, budgetOwner, budgetPeriodBounds, budgetProgress, budgetRecords, budgetValidation, daysInclusive, monthlyBudgetTotal } from "../src/lib/finance-budgets.ts";
 
 const food = { id: "b", name: "Food", color: "#F44336", icon: "utensils", amountMinor: 210000, period: "weekly", categoryIds: ["food"], accountIds: [], labels: [], fixed: false, order: 0 };
 const scope = { categoryIdsOf: (category) => category === "groceries" ? ["groceries", "food"] : [category], defaultAccountIds: new Set(["cash"]) };
@@ -24,7 +24,7 @@ test("matching requires expense, category, account and label filters", () => {
   assert.equal(budgetMatches({ ...food, categoryIds: [] }, { ...record, category: "shopping" }, scope), true);
   assert.equal(budgetMatches({ ...food, labels: ["Trip"] }, record, scope), false);
   assert.equal(budgetMatches({ ...food, labels: ["Trip"] }, { ...record, labels: ["Trip", "Lunch"] }, scope), true);
-  assert.equal(budgetRecords(food, [record, { ...record, date: "2026-11-30" }], "2026-11-23", "2026-11-29", scope).length, 1);
+  assert.equal(budgetRecords(food, [food], [record, { ...record, date: "2026-11-30" }], "2026-11-23", "2026-11-29", scope).length, 1);
 });
 
 test("daily allowance divides what is left by days left including today, rounded down", () => {
@@ -62,4 +62,38 @@ test("monthly budgets add up, frozen ones count as zero, and none at all is null
   assert.equal(monthlyBudgetTotal([monthly, { ...monthly, amountMinor: 40000, freezable: true }, food], false), 250000);
   assert.equal(monthlyBudgetTotal([monthly, { ...monthly, amountMinor: 40000, freezable: true }], true), 210000);
   assert.equal(monthlyBudgetTotal([food], false), null);
+});
+
+test("a record belongs to the most specific budget: labels, closest category, accounts, then list order", () => {
+  const tagged = { ...record, labels: ["luke", "bos"] };
+  const everything = { ...food, id: "all", categoryIds: [], order: 0 };
+  const cash = { ...everything, id: "cash", accountIds: ["cash"], order: 1 };
+  const main = { ...food, id: "main", order: 2 };
+  const exact = { ...food, id: "exact", categoryIds: ["groceries"], order: 3 };
+  const bos = { ...everything, id: "bos", labels: ["bos"], order: 5 };
+  const luke = { ...everything, id: "luke", labels: ["luke"], order: 4 };
+  const owner = (budgets, item = tagged) => budgetOwner(budgets, item, scope)?.id ?? null;
+  assert.equal(owner([everything, cash, main, exact, bos, luke]), "luke");
+  assert.equal(owner([everything, cash, main, exact, bos, { ...luke, order: 6 }]), "bos");
+  assert.equal(owner([everything, cash, main, exact, bos, luke], record), "exact");
+  assert.equal(owner([everything, cash, main]), "main");
+  assert.equal(owner([everything, cash]), "cash");
+  assert.equal(owner([everything]), "all");
+  assert.equal(owner([luke], record), null);
+});
+
+test("each record counts once per period and overlaps name the budget that took it", () => {
+  const main = { ...food, id: "main" };
+  const luke = { ...food, id: "luke", categoryIds: [], labels: ["luke"], order: 1 };
+  const rest = { ...food, id: "rest", categoryIds: [], order: 2 };
+  const daily = { ...food, id: "daily", period: "daily" };
+  const budgets = [main, luke, rest, daily];
+  const records = [{ ...record, id: "1", amountMinor: 100, labels: ["luke"] }, { ...record, id: "2", amountMinor: 20 }, { ...record, id: "3", amountMinor: 3, category: "shopping" }, { ...record, id: "4", amountMinor: 1000, labels: ["luke"], date: "2026-11-30" }];
+  const ids = (budget) => budgetRecords(budget, budgets, records, "2026-11-23", "2026-11-29", scope).map((item) => item.id);
+  assert.deepEqual([main, luke, rest].map(ids), [["2"], ["1"], ["3"]]);
+  assert.deepEqual(ids(daily), ["1", "2"]);
+  const overlaps = (budget) => budgetOverlaps(budget, budgets, records, "2026-11-23", "2026-11-29", scope).map((item) => [item.budget.id, item.count, item.amountMinor]);
+  assert.deepEqual(overlaps(main), [["luke", 1, 100]]);
+  assert.deepEqual(overlaps(rest), [["luke", 1, 100], ["main", 1, 20]]);
+  assert.deepEqual(overlaps(luke), []);
 });

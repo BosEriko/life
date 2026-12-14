@@ -58,8 +58,40 @@ export function budgetMatches(budget: FinanceBudget, record: Pick<FinanceRecord,
   return true;
 }
 
-export function budgetRecords<T extends Pick<FinanceRecord, "type" | "accountId" | "category" | "labels" | "date">>(budget: FinanceBudget, records: T[], start: string, end: string, scope: BudgetScope) {
-  return records.filter((record) => record.date >= start && record.date <= end && budgetMatches(budget, record, scope));
+type MatchRecord = Pick<FinanceRecord, "type" | "accountId" | "category" | "labels">;
+
+export function budgetOwner(budgets: FinanceBudget[], record: MatchRecord, scope: BudgetScope) {
+  const categoryIds = scope.categoryIdsOf(record.category);
+  const categoryRank = (budget: FinanceBudget) => budget.categoryIds.length ? categoryIds.findIndex((id) => budget.categoryIds.includes(id)) : categoryIds.length;
+  const first = (value: boolean) => (value ? 0 : 1);
+  return budgets.filter((budget) => budgetMatches(budget, record, scope)).sort((a, b) =>
+    first(a.labels.length > 0) - first(b.labels.length > 0)
+    || categoryRank(a) - categoryRank(b)
+    || first(a.accountIds.length > 0) - first(b.accountIds.length > 0)
+    || a.order - b.order
+    || a.name.localeCompare(b.name)
+    || a.id.localeCompare(b.id))[0] ?? null;
+}
+
+function splitRecords<T extends MatchRecord & Pick<FinanceRecord, "date">>(budget: FinanceBudget, budgets: FinanceBudget[], records: T[], start: string, end: string, scope: BudgetScope) {
+  const rivals = budgets.filter((item) => item.period === budget.period);
+  return records
+    .filter((record) => record.date >= start && record.date <= end && budgetMatches(budget, record, scope))
+    .map((record) => ({ record, owner: budgetOwner(rivals, record, scope) ?? budget }));
+}
+
+export function budgetRecords<T extends MatchRecord & Pick<FinanceRecord, "date">>(budget: FinanceBudget, budgets: FinanceBudget[], records: T[], start: string, end: string, scope: BudgetScope) {
+  return splitRecords(budget, budgets, records, start, end, scope).filter(({ owner }) => owner.id === budget.id).map(({ record }) => record);
+}
+
+export function budgetOverlaps<T extends MatchRecord & Pick<FinanceRecord, "date" | "amountMinor">>(budget: FinanceBudget, budgets: FinanceBudget[], records: T[], start: string, end: string, scope: BudgetScope) {
+  const overlaps = new Map<string, { budget: FinanceBudget; count: number; amountMinor: number }>();
+  for (const { record, owner } of splitRecords(budget, budgets, records, start, end, scope)) {
+    if (owner.id === budget.id) continue;
+    const current = overlaps.get(owner.id) ?? { budget: owner, count: 0, amountMinor: 0 };
+    overlaps.set(owner.id, { budget: owner, count: current.count + 1, amountMinor: current.amountMinor + record.amountMinor });
+  }
+  return [...overlaps.values()].sort((a, b) => b.amountMinor - a.amountMinor);
 }
 
 export type BudgetStatus = "on-track" | "at-risk" | "over" | "under";
