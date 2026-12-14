@@ -1,11 +1,12 @@
 "use client";
 
+import { MoreOptions, OptionSwitch } from "@/components/more-options";
 import { AppModal } from "@/components/app-modal";
 
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Alert, App, Button, Checkbox, DatePicker, Empty, Flex, Input, InputNumber, Segmented, Select, Spin, Switch, TimePicker, Typography, theme } from "antd";
+import { Alert, App, Button, Checkbox, DatePicker, Empty, Flex, Input, InputNumber, Segmented, Select, Spin, TimePicker, Typography, theme } from "antd";
 import { AlignLeftOutlined, ClockCircleOutlined, ScheduleOutlined, EditOutlined, LeftOutlined, RightOutlined, SyncOutlined, PlusOutlined, DeleteOutlined, TransactionOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { useAuth } from "@/components/auth-provider";
@@ -57,7 +58,9 @@ function TaskForm({ initial, onSaved, onCancel }: { initial: Task; onSaved: (tas
   const patch = (values: Partial<Task>) => setDraft((current) => ({ ...current, ...values }));
   const finance = draft.finance;
   const patchFinance = (values: Partial<NonNullable<Task["finance"]>>) => setDraft((current) => current.finance ? { ...current, finance: { ...current.finance, ...values } } : current);
-  const valid = draft.title.trim().length > 0 && draft.description.length <= 2000 && draft.time && draft.startDate && Number.isInteger(draft.interval) && draft.interval >= 1 && (draft.repeat !== "weekly" || draft.weekdays.length > 0) && (draft.subtasks ?? []).every((subtask) => subtask.title.trim().length > 0) && (!finance || taskFinanceValidation(finance, ownAccounts) === null);
+  const financeProblem = finance ? taskFinanceValidation(finance, ownAccounts) : null;
+  const subtasks = draft.subtasks ?? [];
+  const valid = draft.title.trim().length > 0 && draft.description.length <= 2000 && draft.time && draft.startDate && Number.isInteger(draft.interval) && draft.interval >= 1 && (draft.repeat !== "weekly" || draft.weekdays.length > 0) && (draft.subtasks ?? []).every((subtask) => subtask.title.trim().length > 0) && financeProblem === null;
 
   function addSubtask() {
     if (!subtaskTitle.trim() || (draft.subtasks?.length ?? 0) >= 50) return;
@@ -75,27 +78,16 @@ function TaskForm({ initial, onSaved, onCancel }: { initial: Task; onSaved: (tas
 
   return (
     <Flex vertical gap={10}>
+        <Input aria-label="Task title" placeholder="Task title" prefix={<ScheduleOutlined style={{ opacity: 0.45 }} />} maxLength={120} value={draft.title} onChange={(event) => patch({ title: event.target.value })} autoFocus />
+        <RichTextEditor ariaLabel="Task description" placeholder="Description (Optional)" minHeight={64} initialHtml={initial.descriptionHtml || markdownLiteToHtml(initial.description)} onChange={(html, text) => patch({ descriptionHtml: html, description: text })} />
         <Flex gap={8} wrap>
           <DatePicker aria-label="Task start date" allowClear={false} inputReadOnly value={dayjs(draft.startDate)} onChange={(date) => date && patch({ startDate: date.format("YYYY-MM-DD") })} style={{ flex: 1, minWidth: 150 }} />
           <TimePicker aria-label="Task time" format="h:mm A" use12Hours needConfirm={false} allowClear={false} value={dayjs(`${draft.startDate}T${draft.time}`)} onChange={(time) => time && patch({ time: time.format("HH:mm") })} style={{ width: 130 }} />
         </Flex>
-        <Input aria-label="Task title" placeholder="Task title" prefix={<ScheduleOutlined style={{ opacity: 0.45 }} />} maxLength={120} value={draft.title} onChange={(event) => patch({ title: event.target.value })} autoFocus />
-        <RichTextEditor ariaLabel="Task description" placeholder="Description (Optional)" minHeight={64} initialHtml={initial.descriptionHtml || markdownLiteToHtml(initial.description)} onChange={(html, text) => patch({ descriptionHtml: html, description: text })} />
-        <Typography.Text strong>Subtasks (optional)</Typography.Text>
-        <Flex vertical gap={8}>
-          {(draft.subtasks ?? []).map((subtask) => <Flex key={subtask.id} gap={8} align="center">
-            <Input aria-label="Subtask title" maxLength={120} value={subtask.title} onChange={(event) => patch({ subtasks: draft.subtasks?.map((item) => item.id === subtask.id ? { ...item, title: event.target.value } : item) })} style={{ minWidth: 0 }} />
-            <Button type="text" danger aria-label={`Remove subtask ${subtask.title}`} icon={<DeleteOutlined />} onClick={() => patch({ subtasks: draft.subtasks?.filter((item) => item.id !== subtask.id) })} />
-          </Flex>)}
-          <Flex gap={8}>
-            <Input aria-label="New subtask" placeholder="Add a small step" maxLength={120} value={subtaskTitle} onChange={(event) => setSubtaskTitle(event.target.value)} onPressEnter={(event) => { event.preventDefault(); addSubtask(); }} style={{ minWidth: 0 }} />
-            <Button aria-label="Add subtask" icon={<PlusOutlined />} disabled={!subtaskTitle.trim() || (draft.subtasks?.length ?? 0) >= 50} onClick={addSubtask} />
-          </Flex>
-        </Flex>
-        <Select aria-label="Task repeat frequency" value={draft.repeat} options={REPEATS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))} onChange={(repeat) => patch({ repeat })} />
         <Flex align="center" gap={8} wrap>
-          <Typography.Text type="secondary">Repeat every</Typography.Text>
-          <InputNumber aria-label="Repeat interval" min={1} max={365} precision={0} value={draft.interval} onChange={(value) => patch({ interval: value ?? 1 })} style={{ width: 80 }} />
+          <Select aria-label="Task repeat frequency" value={draft.repeat} options={REPEATS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))} onChange={(repeat) => patch({ repeat })} style={{ flex: 1, minWidth: 110 }} />
+          <Typography.Text type="secondary">every</Typography.Text>
+          <InputNumber aria-label="Repeat interval" min={1} max={365} precision={0} value={draft.interval} onChange={(value) => patch({ interval: value ?? 1 })} style={{ width: 64 }} />
           <Typography.Text type="secondary">{unit(draft.repeat, draft.interval)}</Typography.Text>
         </Flex>
         {draft.repeat === "weekly" && <Checkbox.Group aria-label="On these days" value={draft.weekdays} onChange={(weekdays) => patch({ weekdays: weekdays as number[] })}><Flex gap={8} wrap>{WEEKDAYS.map((label, value) => <Checkbox key={value} value={value}>{label.slice(0, 3)}</Checkbox>)}</Flex></Checkbox.Group>}
@@ -109,23 +101,43 @@ function TaskForm({ initial, onSaved, onCancel }: { initial: Task; onSaved: (tas
           <Select aria-label="Week of month" style={{ flex: 1, minWidth: 120 }} value={draft.ordinal} options={[{ value: 1, label: "First" }, { value: 2, label: "Second" }, { value: 3, label: "Third" }, { value: 4, label: "Fourth" }, { value: -1, label: "Last" }]} onChange={(ordinal) => patch({ ordinal })} />
           <Select aria-label="Task weekday" style={{ flex: 1, minWidth: 140 }} value={draft.weekday} options={WEEKDAYS.map((label, value) => ({ label, value }))} onChange={(weekday) => patch({ weekday })} />
         </Flex>}
-        <Flex align="center" justify="space-between" gap={12} style={{ marginTop: 6 }}>
-          <Typography.Text strong><TransactionOutlined style={{ marginRight: 8 }} />Log to Finance when checked off</Typography.Text>
-          <Switch aria-label="Log to Finance when checked off" checked={!!finance} disabled={!finance && ownAccounts.length === 0} onChange={(on) => patch({ finance: on ? { type: "expense", accountId: ownAccounts[0]?.id ?? "", amountMinor: 0, category: MISSING_CATEGORY_ID, description: "" } : null })} />
-        </Flex>
-        {!finance && ownAccounts.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Add an account in Finance first to link this task.</Typography.Text>}
-        {finance && <Flex vertical gap={10}>
-          <Segmented block aria-label="Finance record type" value={finance.type} onChange={(type) => patchFinance({ type: type as "expense" | "income" })} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} />
-          <Select aria-label="Finance account" value={finance.accountId || undefined} onChange={(accountId) => patchFinance({ accountId })} placeholder="Account" options={ownAccounts.map((account: FinanceAccount) => ({ value: account.id, label: accountOption(account) }))} />
-          <InputNumber aria-label="Finance amount" placeholder="Amount" value={finance.amountMinor ? finance.amountMinor / MINOR_UNITS : null} onChange={(value) => patchFinance({ amountMinor: value === null ? 0 : toMinor(value) })} min={0} precision={2} style={{ width: "100%" }} suffix={financeCurrency} />
-          <CategorySelect ariaLabel="Finance category" value={finance.category || undefined} onChange={(category) => patchFinance({ category })} placeholder="Category" />
-          <LabelMultiSelect ariaLabel="Finance labels" value={finance.labels ?? []} onChange={(labels) => patchFinance({ labels })} placeholder="Labels (Optional)" />
-          <Input aria-label="Finance description" placeholder={draft.title.trim() ? `Description (defaults to "${draft.title.trim()}")` : "Description (defaults to the task title)"} maxLength={2000} value={finance.description} onChange={(event) => patchFinance({ description: event.target.value })} />
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>Checking this task off opens a quick confirm with this amount, which you can change. Unchecking removes the record.</Typography.Text>
-        </Flex>}
+        <MoreOptions summary={[
+          subtasks.some((subtask) => !subtask.title.trim()) ? "A subtask needs a title" : subtasks.length > 0 && `${subtasks.length} ${subtasks.length === 1 ? "subtask" : "subtasks"}`,
+          finance && (financeProblem ? `Finance: ${financeProblem}` : `Logs ${money(finance.amountMinor, financeCurrency)} ${finance.type}`),
+        ]}>
+          <Flex vertical gap={8}>
+            <Typography.Text>Subtasks</Typography.Text>
+            {(draft.subtasks ?? []).map((subtask) => <Flex key={subtask.id} gap={8} align="center">
+              <Input aria-label="Subtask title" maxLength={120} value={subtask.title} onChange={(event) => patch({ subtasks: draft.subtasks?.map((item) => item.id === subtask.id ? { ...item, title: event.target.value } : item) })} style={{ minWidth: 0 }} />
+              <Button type="text" danger aria-label={`Remove subtask ${subtask.title}`} icon={<DeleteOutlined />} onClick={() => patch({ subtasks: draft.subtasks?.filter((item) => item.id !== subtask.id) })} />
+            </Flex>)}
+            <Flex gap={8}>
+              <Input aria-label="New subtask" placeholder="Add a small step" maxLength={120} value={subtaskTitle} onChange={(event) => setSubtaskTitle(event.target.value)} onPressEnter={(event) => { event.preventDefault(); addSubtask(); }} style={{ minWidth: 0 }} />
+              <Button aria-label="Add subtask" icon={<PlusOutlined />} disabled={!subtaskTitle.trim() || (draft.subtasks?.length ?? 0) >= 50} onClick={addSubtask} />
+            </Flex>
+          </Flex>
+          <OptionSwitch
+            label="Log to Finance when checked off"
+            hint={!finance && ownAccounts.length === 0 ? "Add an account in Finance first to link this task." : undefined}
+            checked={!!finance}
+            disabled={!finance && ownAccounts.length === 0}
+            onChange={(on) => patch({ finance: on ? { type: "expense", accountId: ownAccounts[0]?.id ?? "", amountMinor: 0, category: MISSING_CATEGORY_ID, description: "" } : null })}
+          />
+          {finance && <Flex vertical gap={10}>
+            <Segmented block aria-label="Finance record type" value={finance.type} onChange={(type) => patchFinance({ type: type as "expense" | "income" })} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} />
+            <Select aria-label="Finance account" value={finance.accountId || undefined} onChange={(accountId) => patchFinance({ accountId })} placeholder="Account" options={ownAccounts.map((account: FinanceAccount) => ({ value: account.id, label: accountOption(account) }))} />
+            <InputNumber aria-label="Finance amount" placeholder="Amount" value={finance.amountMinor ? finance.amountMinor / MINOR_UNITS : null} onChange={(value) => patchFinance({ amountMinor: value === null ? 0 : toMinor(value) })} min={0} precision={2} style={{ width: "100%" }} suffix={financeCurrency} />
+            <CategorySelect ariaLabel="Finance category" value={finance.category || undefined} onChange={(category) => patchFinance({ category })} placeholder="Category" />
+            <LabelMultiSelect ariaLabel="Finance labels" value={finance.labels ?? []} onChange={(labels) => patchFinance({ labels })} placeholder="Labels (Optional)" />
+            <Input aria-label="Finance description" placeholder={draft.title.trim() ? `Description (defaults to "${draft.title.trim()}")` : "Description (defaults to the task title)"} maxLength={2000} value={finance.description} onChange={(event) => patchFinance({ description: event.target.value })} />
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>Checking this task off opens a quick confirm with this amount, which you can change. Unchecking removes the record.</Typography.Text>
+          </Flex>}
+        </MoreOptions>
         {initial.id && <Typography.Text type="secondary">Changes apply to the recurring schedule. Completed days remain saved.</Typography.Text>}
-        <Button type="primary" disabled={!valid} onClick={submit}>{initial.id ? "Save changes" : "Add task"}</Button>
-        {initial.id && <Button onClick={onCancel}>Cancel</Button>}
+        <Flex gap={8}>
+          {initial.id && <Button onClick={onCancel} style={{ flex: 1 }}>Cancel</Button>}
+          <Button type="primary" disabled={!valid} onClick={submit} style={{ flex: 1 }}>{initial.id ? "Save changes" : "Add task"}</Button>
+        </Flex>
     </Flex>
   );
 }

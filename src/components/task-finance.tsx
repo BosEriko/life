@@ -92,12 +92,14 @@ function TaskFinanceSheet({ task, date, subtasks, onClose }: { task: Task; date:
   </Flex>}>
     <Typography.Paragraph type="secondary">{plainText(task.title)}</Typography.Paragraph>
     <Form layout="vertical" onFinish={() => complete(true)}>
-      <Form.Item label="Record type"><Segmented block aria-label="Finance record type" value={type} onChange={(value) => setType(value as "expense" | "income")} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} /></Form.Item>
-      <Form.Item label="Amount" required><InputNumber aria-label="Finance amount" value={amount} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} suffix={financeCurrency} autoFocus /></Form.Item>
-      <Form.Item label="Account" required><Select aria-label="Finance account" value={accountId || undefined} onChange={setAccountId} placeholder="Choose an account" options={accounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
-      <Form.Item label="Category" required><CategorySelect ariaLabel="Finance category" value={category || undefined} onChange={setCategory} /></Form.Item>
-      <Form.Item label="Labels"><LabelMultiSelect ariaLabel="Finance labels" value={labels} onChange={setLabels} placeholder="Select labels" /></Form.Item>
-      <Form.Item label="Description" style={{ marginBottom: 0 }}><Input.TextArea aria-label="Finance description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder={`Defaults to "${plainText(task.title).trim()}"`} maxLength={2000} rows={2} /></Form.Item>
+      <Form.Item style={{ marginBottom: 16 }}><Segmented block aria-label="Finance record type" value={type} onChange={(value) => setType(value as "expense" | "income")} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} /></Form.Item>
+      <Form.Item label="Amount" required style={{ marginBottom: 16 }}><InputNumber aria-label="Finance amount" value={amount} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} suffix={financeCurrency} autoFocus /></Form.Item>
+      <Flex gap={12} wrap style={{ rowGap: 0 }}>
+        <Form.Item label="Account" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }}><Select aria-label="Finance account" value={accountId || undefined} onChange={setAccountId} placeholder="Choose an account" options={accounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+        <Form.Item label="Category" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }}><CategorySelect ariaLabel="Finance category" value={category || undefined} onChange={setCategory} /></Form.Item>
+      </Flex>
+      <Form.Item label="Labels" style={{ marginBottom: 16 }}><LabelMultiSelect ariaLabel="Finance labels" value={labels} onChange={setLabels} placeholder="Select labels" /></Form.Item>
+      <Form.Item label="Description" style={{ marginBottom: 0 }}><Input.TextArea aria-label="Finance description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder={`Defaults to "${plainText(task.title).trim()}"`} maxLength={2000} autoSize={{ minRows: 1, maxRows: 4 }} /></Form.Item>
     </Form>
   </AppModal>;
 }

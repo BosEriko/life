@@ -1,5 +1,6 @@
 "use client";
 
+import { MoreOptions } from "@/components/more-options";
 import { AppModal } from "@/components/app-modal";
 
 import { useState } from "react";
@@ -173,32 +174,39 @@ export function IntakeEditModal({
           </Checkbox>
         </Flex>
 
-        <Flex gap={8} wrap>
-          <InputNumber
-            placeholder="Calories"
-            min={0}
-            precision={0}
-            suffix="kcal"
-            value={calories}
-            onChange={setCalories}
-            style={{ flex: 1, minWidth: 130 }}
+        <MoreOptions
+          summary={[
+            typeof calories === "number" && `${calories} kcal`,
+            typeof sodium === "number" && `${sodium} mg sodium`,
+            note.trim() && "Has a note",
+          ]}
+        >
+          <Flex gap={8} wrap>
+            <InputNumber
+              placeholder="Calories"
+              min={0}
+              precision={0}
+              suffix="kcal"
+              value={calories}
+              onChange={setCalories}
+              style={{ flex: 1, minWidth: 130 }}
+            />
+            <InputNumber
+              placeholder="Sodium"
+              min={0}
+              precision={0}
+              suffix="mg"
+              value={sodium}
+              onChange={setSodium}
+              style={{ flex: 1, minWidth: 130 }}
+            />
+          </Flex>
+          <Input
+            placeholder="Note (optional)"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
           />
-          <InputNumber
-            placeholder="Sodium"
-            min={0}
-            precision={0}
-            suffix="mg"
-            value={sodium}
-            onChange={setSodium}
-            style={{ flex: 1, minWidth: 130 }}
-          />
-        </Flex>
-
-        <Input
-          placeholder="Note (optional)"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
+        </MoreOptions>
       </Flex>
     </AppModal>
   );

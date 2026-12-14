@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { App, Button, Card, ColorPicker, Flex, Form, Input, Select, Typography, theme } from "antd";
+import { App, Button, Card, Flex, Form, Input, Select, Typography, theme } from "antd";
 import { DeleteOutlined, EditOutlined, HolderOutlined, LockOutlined, PlusOutlined, ReloadOutlined, TagsOutlined } from "@ant-design/icons";
 import { AppModal } from "@/components/app-modal";
 import { useAuth } from "@/components/auth-provider";
@@ -12,7 +12,7 @@ import { Tip } from "@/components/tip";
 import { SortableList } from "@/components/sortable-list";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import { CategoryBadge } from "@/components/finance-category-icon";
-import { FinanceIconPicker } from "@/components/finance-icon-picker";
+import { IconColorButton } from "@/components/icon-color-button";
 import { categoryDeleteBlocker, categoryTree, categoryValidation, DEFAULT_CATEGORIES, isLockedCategory, nextCategoryOrder, type FinanceCategory } from "@/lib/finance-categories";
 import { deleteFinanceCategory, reorderFinanceCategories, resetFinanceCategories, saveFinanceCategory } from "@/models/users/finance";
 
@@ -40,18 +40,9 @@ function CategoryModal({ initial, onClose }: { initial: FinanceCategory; onClose
   }
   return <AppModal open title={existing ? "Edit category" : parentId ? "Add subcategory" : "Add category"} onCancel={onClose} footer={<Flex justify="flex-end"><Button type="primary" onClick={save}>{existing ? "Save changes" : "Add category"}</Button></Flex>}>
     <Form layout="vertical" onFinish={save}>
-      <Form.Item label="Preview">
-        <Flex align="center" gap={10}><CategoryBadge category={{ color, icon }} size={32} /><Typography.Text strong>{name.trim() || "Category name"}</Typography.Text></Flex>
-      </Form.Item>
-      <Form.Item label="Name" required><Input aria-label="Category name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus /></Form.Item>
-      <Form.Item label="Parent" extra={hasChildren ? "A category with subcategories stays a main category." : undefined}>
+      <Form.Item label="Name" required style={{ marginBottom: 16 }}><Flex gap={8}><IconColorButton icon={icon} color={color} colors={PRESET_COLORS} onIcon={setIcon} onColor={setColor} /><Input aria-label="Category name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus /></Flex></Form.Item>
+      <Form.Item label="Parent" style={{ marginBottom: 0 }} extra={hasChildren ? "A category with subcategories stays a main category." : undefined}>
         <Select aria-label="Parent category" value={parentId ?? ""} disabled={hasChildren} onChange={(value) => setParentId(value || null)} options={[{ value: "", label: "None, it's a main category" }, ...mains.map((category) => ({ value: category.id, label: <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><CategoryBadge category={category} />{category.name}</span> }))]} />
-      </Form.Item>
-      <Form.Item label="Color" required>
-        <ColorPicker aria-label="Category color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Default colors", colors: PRESET_COLORS }]} />
-      </Form.Item>
-      <Form.Item label="Icon" required style={{ marginBottom: 0 }}>
-        <FinanceIconPicker value={icon} color={color} onChange={setIcon} />
       </Form.Item>
     </Form>
   </AppModal>;

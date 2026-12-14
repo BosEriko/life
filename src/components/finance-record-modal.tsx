@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { App, Button, DatePicker, Flex, Form, Input, InputNumber, Segmented, Select, Typography } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
+import { MoreOptions } from "@/components/more-options";
 import { AppModal } from "@/components/app-modal";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
@@ -90,23 +91,29 @@ export function FinanceRecordModal({ initial, defaultType, onClose, onSaved }: {
     <Button type="primary" disabled={!day.ready || day.error || !!pending} onClick={save}>{initial ? "Save changes" : "Add record"}</Button>
   </Flex>}>
     <Form layout="vertical" onFinish={save}>
-      <Form.Item label="Record type"><Segmented block value={type} disabled={!!pending} onChange={(value: FinanceRecord["type"]) => { setType(value); setDestinationId(null); if (account && isDebtAccount(account)) setAccountId(ownAccounts[0]?.id ?? ""); }} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }, { value: "transfer", label: "Transfer" }, { value: "debt", label: "Debt" }]} /></Form.Item>
+      <Form.Item style={{ marginBottom: 16 }}><Segmented block aria-label="Record type" value={type} disabled={!!pending} onChange={(value: FinanceRecord["type"]) => { setType(value); setDestinationId(null); if (account && isDebtAccount(account)) setAccountId(ownAccounts[0]?.id ?? ""); }} options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }, { value: "transfer", label: "Transfer" }, { value: "debt", label: "Debt" }]} /></Form.Item>
+      <Form.Item label="Amount" required style={{ marginBottom: 16 }}><InputNumber aria-label="Record amount" value={amount} disabled={!!pending} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} suffix={currency} /></Form.Item>
       {type === "debt" ? debtAccounts.length === 0 ? <Typography.Paragraph type="secondary" style={{ marginBottom: 24 }}>Add a debt account first: create an account with the type Debt for each person or lender, like Mom.</Typography.Paragraph> : <>
-        <Form.Item label="Action" extra={DEBT_ACTION_HINTS[debtAction]}><Segmented block value={debtAction} disabled={!!pending} onChange={setDebtAction} options={[{ value: "borrow", label: "Borrow" }, { value: "repay", label: "Repay" }, { value: "lend", label: "Lend" }, { value: "collect", label: "Collect" }]} /></Form.Item>
-        <Form.Item label="Person or lender" required extra={person ? `${person.name}: ${debtStatus(person, currency)}` : undefined}><Select aria-label="Debt account" value={destinationId} disabled={!!pending} onChange={setDestinationId} placeholder="Choose a debt account" options={debtAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
-        <Form.Item label="Your account" required><Select aria-label="Record account" value={accountId || undefined} disabled={!!pending} onChange={setAccountId} placeholder="Choose your account" options={ownAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+        <Form.Item label="Action" style={{ marginBottom: 16 }} extra={DEBT_ACTION_HINTS[debtAction]}><Segmented block value={debtAction} disabled={!!pending} onChange={setDebtAction} options={[{ value: "borrow", label: "Borrow" }, { value: "repay", label: "Repay" }, { value: "lend", label: "Lend" }, { value: "collect", label: "Collect" }]} /></Form.Item>
+        <Flex gap={12} wrap style={{ rowGap: 0 }}>
+        <Form.Item label="Person or lender" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }} extra={person ? `${person.name}: ${debtStatus(person, currency)}` : undefined}><Select aria-label="Debt account" value={destinationId} disabled={!!pending} onChange={setDestinationId} placeholder="Choose a debt account" options={debtAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+        <Form.Item label="Your account" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }}><Select aria-label="Record account" value={accountId || undefined} disabled={!!pending} onChange={setAccountId} placeholder="Choose your account" options={ownAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+        </Flex>
       </> : type === "transfer" ? <>
         <Flex align="flex-end" gap={8}>
-          <Form.Item label="From account" required style={{ flex: 1, minWidth: 0, marginBottom: 8 }}><Select style={{ width: "100%" }} aria-label="Record account" value={accountId} disabled={!!pending} onChange={(value) => { setAccountId(value); setDestinationId(null); }} options={ownAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
-          <ArrowRightOutlined aria-hidden style={{ fontSize: 16, opacity: 0.6, paddingBottom: 20 }} />
-          <Form.Item label="To account" required style={{ flex: 1, minWidth: 0, marginBottom: 8 }}><Select style={{ width: "100%" }} aria-label="Transfer destination" value={destinationId} disabled={!!pending} onChange={setDestinationId} options={ownAccounts.filter((item) => item.id !== accountId).map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+          <Form.Item label="From account" required style={{ flex: 1, minWidth: 0, marginBottom: 16 }}><Select style={{ width: "100%" }} aria-label="Record account" value={accountId} disabled={!!pending} onChange={(value) => { setAccountId(value); setDestinationId(null); }} options={ownAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+          <ArrowRightOutlined aria-hidden style={{ fontSize: 16, opacity: 0.6, paddingBottom: 24 }} />
+          <Form.Item label="To account" required style={{ flex: 1, minWidth: 0, marginBottom: 16 }}><Select style={{ width: "100%" }} aria-label="Transfer destination" value={destinationId} disabled={!!pending} onChange={setDestinationId} options={ownAccounts.filter((item) => item.id !== accountId).map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
         </Flex>
-      </> : <Form.Item label="Account" required><Select aria-label="Record account" value={accountId} disabled={!!pending} onChange={(value) => { setAccountId(value); setDestinationId(null); }} options={ownAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>}
-      <Form.Item label="Amount" required><InputNumber aria-label="Record amount" value={amount} disabled={!!pending} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} suffix={currency} /></Form.Item>
-      {type !== "transfer" && type !== "debt" && <Form.Item label="Category" required><CategorySelect ariaLabel="Record category" value={category} disabled={!!pending} onChange={setCategory} /></Form.Item>}
-      <Form.Item label="Labels"><LabelMultiSelect ariaLabel="Record labels" value={labels} disabled={!!pending} onChange={setLabels} placeholder="Select labels" /></Form.Item>
-      <Form.Item label="Date and time"><DatePicker aria-label="Record date and time" showTime value={date} disabled={!!pending} onChange={setDate} style={{ width: "100%" }} placeholder="Current date and time" /><Typography.Text type="secondary">Leave blank to use the date and time when you save.</Typography.Text></Form.Item>
-      <Form.Item label="Description"><Input.TextArea aria-label="Record description" value={description} disabled={!!pending} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} /></Form.Item>
+      </> : <Flex gap={12} wrap style={{ rowGap: 0 }}>
+        <Form.Item label="Account" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }}><Select aria-label="Record account" value={accountId} disabled={!!pending} onChange={(value) => { setAccountId(value); setDestinationId(null); }} options={ownAccounts.map((item) => ({ value: item.id, label: accountOption(item) }))} /></Form.Item>
+        <Form.Item label="Category" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }}><CategorySelect ariaLabel="Record category" value={category} disabled={!!pending} onChange={setCategory} /></Form.Item>
+      </Flex>}
+      <Form.Item label="Labels" style={{ marginBottom: 16 }}><LabelMultiSelect ariaLabel="Record labels" value={labels} disabled={!!pending} onChange={setLabels} placeholder="Select labels" /></Form.Item>
+      <MoreOptions summary={[date && date.format("MMM D, YYYY · h:mm A"), description.trim() && "Has a description"]}>
+        <Form.Item label="Date and time" style={{ marginBottom: 0 }}><DatePicker aria-label="Record date and time" showTime value={date} disabled={!!pending} onChange={setDate} style={{ width: "100%" }} placeholder="Current date and time" /><Typography.Text type="secondary" style={{ fontSize: 12 }}>Leave blank to use the time you save.</Typography.Text></Form.Item>
+        <Form.Item label="Description" style={{ marginBottom: 0 }}><Input.TextArea aria-label="Record description" value={description} disabled={!!pending} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} /></Form.Item>
+      </MoreOptions>
       {day.error && <Typography.Text type="danger">Could not load this day. Close and retry.</Typography.Text>}
     </Form>
   </AppModal>;

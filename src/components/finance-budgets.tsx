@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
-import { Alert, App, Button, Card, ColorPicker, Dropdown, Empty, Flex, Form, Grid, InputNumber, Input, Segmented, Select, Space, Spin, Switch, Tag, Typography, theme } from "antd";
+import { Alert, App, Button, Card, Dropdown, Empty, Flex, Form, Grid, InputNumber, Input, Segmented, Select, Space, Spin, Tag, Typography, theme } from "antd";
 import { AppstoreOutlined, CheckCircleOutlined, ClockCircleOutlined, DownOutlined, InboxOutlined, EditOutlined, EyeFilled, EyeOutlined, FieldTimeOutlined, InfoCircleOutlined, LineChartOutlined, ShoppingOutlined, WalletOutlined, ExclamationCircleOutlined, FundOutlined, HolderOutlined, UnorderedListOutlined, LeftOutlined, LockOutlined, PlusOutlined, RightOutlined, TransactionOutlined, UnlockOutlined, WarningOutlined, CloseOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -20,7 +20,8 @@ import { MeterBar, type MeterMark } from "@/components/meter-bar";
 import { useIsDark } from "@/components/theme-provider";
 import { CategoryBadge, CategoryGlyph } from "@/components/finance-category-icon";
 import { CategoryMultiSelect } from "@/components/finance-category-select";
-import { FinanceIconPicker } from "@/components/finance-icon-picker";
+import { IconColorButton } from "@/components/icon-color-button";
+import { MoreOptions, OptionSwitch } from "@/components/more-options";
 import { FinanceEntryRow } from "@/components/finance-entry-row";
 import { LabelMultiSelect, LabelTags } from "@/components/finance-label-select";
 import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-labels";
@@ -236,28 +237,39 @@ function BudgetModal({ initial, onClose }: { initial: FinanceBudget; onClose: ()
   return <AppModal open title={existing ? "Edit budget" : "Add budget"} onCancel={onClose} footer={<Flex justify="flex-end"><Button type="primary" onClick={save}>{existing ? "Save changes" : "Add budget"}</Button></Flex>}>
     <Form layout="vertical" onFinish={save}>
       {lostFilters && <Alert type="warning" showIcon title="Some categories or accounts in this budget were deleted and have been removed." style={{ marginBottom: 16 }} />}
-      <Form.Item label="Name" required><Input aria-label="Budget name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus prefix={<CategoryBadge category={{ color, icon }} />} /></Form.Item>
-      <Form.Item label="Period" required><Segmented block value={period} onChange={(value) => setPeriod(value as BudgetPeriod)} options={BUDGET_PERIODS.map((value) => ({ value, label: BUDGET_PERIOD_LABELS[value] }))} /></Form.Item>
-      <Form.Item label="Amount" required><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={2} style={{ width: "100%" }} suffix={currency} /></Form.Item>
+      <Form.Item label="Name" required style={{ marginBottom: 16 }}>
+        <Flex gap={8}>
+          <IconColorButton icon={icon} color={color} colors={LABEL_COLORS} onIcon={setIcon} onColor={setColor} />
+          <Input aria-label="Budget name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus placeholder="e.g. Food" />
+        </Flex>
+      </Form.Item>
+      <Flex gap={12}>
+        <Form.Item label="Amount" required style={{ flex: 3, minWidth: 0, marginBottom: 16 }}><InputNumber aria-label="Budget amount" value={amount} onChange={setAmount} min={1} precision={2} style={{ width: "100%" }} suffix={currency} /></Form.Item>
+        <Form.Item label="Period" required style={{ flex: 2, minWidth: 0, marginBottom: 16 }}><Select aria-label="Budget period" value={period} onChange={setPeriod} options={BUDGET_PERIODS.map((value) => ({ value, label: BUDGET_PERIOD_LABELS[value] }))} /></Form.Item>
+      </Flex>
+      <Form.Item label="Categories" style={{ marginBottom: 16 }}><CategoryMultiSelect ariaLabel="Budget categories" value={categoryIds} onChange={setCategoryIds} placeholder="All categories" /></Form.Item>
+      <Form.Item label="Labels" style={{ marginBottom: 8 }}><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
       <Alert
         type="info"
         showIcon
-        title={labels.length ? "Labels win: this budget comes first" : "Label budgets come first"}
-        description={labels.length
-          ? "Each record counts in only one budget per period. A record with one of these labels counts here, not in a category budget. If it fits two label budgets, the one higher in your list gets it."
-          : `Each record counts in only one budget per period. If a record also fits a label budget${labelBudgets.length ? ` (${labelBudgets.join(", ")})` : ""}, it counts there, not here.`}
-        style={{ marginBottom: 24 }}
+        title={labels.length
+          ? "Labels win: records with these labels count here, not in a category budget."
+          : `Label budgets win: a record that also fits ${labelBudgets.length ? labelBudgets.join(", ") : "a label budget"} counts there, not here.`}
+        style={{ marginBottom: 16 }}
       />
-      <Form.Item label="Categories" extra="Leave empty to count every category. Picking a main category includes its subcategories."><CategoryMultiSelect ariaLabel="Budget categories" value={categoryIds} onChange={setCategoryIds} placeholder="All categories" /></Form.Item>
-      <Form.Item label="Accounts" extra={accountIds.length ? "Only these accounts count." : "Leave empty to count every account included in statistics."}>
-        <Select mode="multiple" aria-label="Budget accounts" value={accountIds} onChange={setAccountIds} placeholder="All accounts" allowClear optionFilterProp="search" options={ownAccounts.map((account) => ({ value: account.id, search: account.name, label: accountOption(account) }))} />
-      </Form.Item>
-      <Form.Item label="Labels" extra="Leave empty to ignore labels. Records with any of these labels count."><LabelMultiSelect ariaLabel="Budget labels" value={labels} onChange={setLabels} placeholder="Any labels" /></Form.Item>
-      {period !== "daily" && <Form.Item label="Flexible timing" extra="Spend any time in the period; only going over the limit counts."><Switch aria-label="Flexible timing" checked={fixed} onChange={setFixed} /></Form.Item>}
-      {period === "monthly" && <Form.Item label="Deadline" extra="Optional. A day each month to have this budget wrapped up by. Months without that day use their last day."><Select aria-label="Budget deadline day" value={deadlineDay} onChange={(value) => setDeadlineDay(value ?? null)} allowClear placeholder="No deadline" options={Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: `Day ${index + 1}` }))} /></Form.Item>}
-      <Form.Item label="Freeze in Jobless Mode" extra="For things you'd cut if you lost your income, like travel or dining out. While Jobless Mode is on, this budget's limit becomes zero."><Switch aria-label="Freeze in Jobless Mode" checked={freezable} onChange={setFreezable} /></Form.Item>
-      <Form.Item label="Color" required><ColorPicker aria-label="Budget color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /></Form.Item>
-      <Form.Item label="Icon" required style={{ marginBottom: 0 }}><FinanceIconPicker value={icon} color={color} onChange={setIcon} /></Form.Item>
+      <MoreOptions summary={[
+        accountIds.length > 0 && `${accountIds.length} ${accountIds.length === 1 ? "account" : "accounts"}`,
+        period === "monthly" && deadlineDay !== null && `Deadline day ${deadlineDay}`,
+        period !== "daily" && fixed && "Flexible timing",
+        freezable && "Freezes in Jobless Mode",
+      ]}>
+        <Form.Item label="Accounts" style={{ marginBottom: 0 }}>
+          <Select mode="multiple" aria-label="Budget accounts" value={accountIds} onChange={setAccountIds} placeholder="All accounts in statistics" allowClear optionFilterProp="search" options={ownAccounts.map((account) => ({ value: account.id, search: account.name, label: accountOption(account) }))} />
+        </Form.Item>
+        {period === "monthly" && <Form.Item label="Deadline" extra="Shorter months use their last day." style={{ marginBottom: 0 }}><Select aria-label="Budget deadline day" value={deadlineDay} onChange={(value) => setDeadlineDay(value ?? null)} allowClear placeholder="No deadline" options={Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: `Day ${index + 1}` }))} /></Form.Item>}
+        {period !== "daily" && <OptionSwitch label="Flexible timing" hint="Spend any time in the period; only going over counts." checked={fixed} onChange={setFixed} />}
+        <OptionSwitch label="Freeze in Jobless Mode" hint="The limit becomes zero while Jobless Mode is on." checked={freezable} onChange={setFreezable} />
+      </MoreOptions>
     </Form>
   </AppModal>;
 }

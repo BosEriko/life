@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { App, AutoComplete, Button, Checkbox, Flex, Form, Input, InputNumber, Segmented, Select, ColorPicker, Typography } from "antd";
+import { App, AutoComplete, Button, Flex, Form, Input, InputNumber, Segmented, Select, ColorPicker, Typography } from "antd";
 import { DeleteOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons";
+import { MoreOptions, OptionSwitch } from "@/components/more-options";
 import { AppModal } from "@/components/app-modal";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
@@ -81,22 +82,25 @@ export function FinanceAccountModal({ initial = null, defaultType, onClose }: { 
     <Button type="primary" onClick={save}>{initial ? "Save changes" : debt ? "Add person" : "Add account"}</Button>
   </Flex>}>
     <Form layout="vertical" onFinish={save}>
-      <Form.Item label={debt ? "Person or lender" : "Account name"} required><Input aria-label="Account name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder={debt ? "e.g. Mom or a friend" : undefined} autoFocus /></Form.Item>
-      {!debt && <Form.Item label="Provider"><AutoComplete aria-label="Account provider" value={provider} onChange={setProvider} maxLength={120} placeholder="Optional, e.g. GCash, Metrobank, Maya" options={knownProviders.filter((value) => value.toLowerCase().includes(provider.trim().toLowerCase()) && value !== provider).map((value) => ({ value }))} /></Form.Item>}
-      <Form.Item label="Color" required><Input aria-label="Account color" value={color} onChange={(event) => setColor(event.target.value)} maxLength={7} prefix={<ColorPicker size="small" aria-label="Pick account color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#326647"} disabledAlpha presets={[{ label: "Colors", colors: ["#326647", ...LABEL_COLORS] }]} onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} />} placeholder="#326647" /></Form.Item>
-      {!personForm && <Form.Item label="Sync with"><Select aria-label="Sync with" value={wiseOn ? "wise" : "none"} onChange={(value) => { const on = value === "wise"; setWiseOn(on); if (!on && type === "Wise") setType("Bank account"); }}
-        options={[{ value: "none", label: "None" }, { value: "wise", disabled: !wiseAvailable, label: wiseAvailable ? "Wise" : "Wise · connect it in Profile › Finance first" }]} /></Form.Item>}
-      {!personForm && syncing && <Form.Item label="Wise balance">
-        {wiseProblem ? <Typography.Text type="danger">{wiseProblem}</Typography.Text> : wiseStatus === null ? <Typography.Text type="secondary">Loading your Wise balance…</Typography.Text> : <Flex justify="space-between" gap={12}><span>{currency} balance</span>{wiseBalance && <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(wiseBalance.amountMinor, currency)}</span>}</Flex>}
-      </Form.Item>}
-      {!personForm && !syncing && <Form.Item label="Account type" required><Select aria-label="Account type" value={type} onChange={setType} options={typeOptions.map((value) => ({ value, label: <span><AccountTypeIcon type={value} style={{ marginRight: 8 }} />{value}</span> }))} /></Form.Item>}
-      {!syncing && <Form.Item label={debt ? "Starting balance" : "Initial amount"} required extra={initial ? "Changing the initial amount adjusts the balance and requires an internet connection." : undefined}>
+      <Form.Item label={debt ? "Person or lender" : "Account name"} required style={{ marginBottom: 16 }}><Flex gap={8}><ColorPicker aria-label="Pick account color" value={color} disabledAlpha presets={[{ label: "Colors", colors: ["#326647", ...LABEL_COLORS] }]} onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} /><Input aria-label="Account name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder={debt ? "e.g. Mom or a friend" : undefined} autoFocus /></Flex></Form.Item>
+      {!syncing && <Flex gap={12} wrap style={{ rowGap: 0 }}>
+      {!personForm && <Form.Item label="Account type" required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }}><Select aria-label="Account type" value={type} onChange={setType} options={typeOptions.map((value) => ({ value, label: <span><AccountTypeIcon type={value} style={{ marginRight: 8 }} />{value}</span> }))} /></Form.Item>}
+      <Form.Item label={debt ? "Starting balance" : "Initial amount"} required style={{ flex: "1 1 180px", minWidth: 0, marginBottom: 16 }} extra={initial ? "Changing the initial amount adjusts the balance and requires an internet connection." : undefined}>
         {debt ? <>
           <InputNumber aria-label="Initial amount" value={amount === null ? null : Math.abs(amount)} onChange={setAmount} min={0} precision={2} style={{ width: "100%" }} prefix={owed === "owe" ? "−" : "+"} suffix={currency} />
           <Segmented block aria-label="Who owes whom" value={owed} onChange={setOwed} options={[{ value: "owe", label: "I owe them" }, { value: "owed", label: "They owe me" }]} style={{ marginTop: 8 }} />
         </> : <InputNumber aria-label="Initial amount" value={amount} onChange={setAmount} precision={2} style={{ width: "100%" }} suffix={currency} />}
-      </Form.Item>}
-      {!debt && <Form.Item><Checkbox checked={excluded} onChange={(event) => setExcluded(event.target.checked)}>Exclude from statistics</Checkbox></Form.Item>}
+      </Form.Item>
+      </Flex>}
+      {!personForm && <MoreOptions summary={[provider.trim(), syncing && `Synced with Wise ${currency}`, excluded && "Excluded from statistics"]}>
+        <Form.Item label="Provider" style={{ marginBottom: 0 }}><AutoComplete aria-label="Account provider" value={provider} onChange={setProvider} maxLength={120} placeholder="Optional, e.g. GCash, Metrobank, Maya" options={knownProviders.filter((value) => value.toLowerCase().includes(provider.trim().toLowerCase()) && value !== provider).map((value) => ({ value }))} /></Form.Item>
+        <Form.Item label="Sync with" style={{ marginBottom: 0 }}><Select aria-label="Sync with" value={wiseOn ? "wise" : "none"} onChange={(value) => { const on = value === "wise"; setWiseOn(on); if (!on && type === "Wise") setType("Bank account"); }}
+          options={[{ value: "none", label: "None" }, { value: "wise", disabled: !wiseAvailable, label: wiseAvailable ? "Wise" : "Wise · connect it in Profile › Finance first" }]} /></Form.Item>
+        {syncing && <Form.Item label="Wise balance" style={{ marginBottom: 0 }}>
+          {wiseProblem ? <Typography.Text type="danger">{wiseProblem}</Typography.Text> : wiseStatus === null ? <Typography.Text type="secondary">Loading your Wise balance…</Typography.Text> : <Flex justify="space-between" gap={12}><span>{currency} balance</span>{wiseBalance && <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(wiseBalance.amountMinor, currency)}</span>}</Flex>}
+        </Form.Item>}
+        <OptionSwitch label="Exclude from statistics" hint="Leave this account out of totals, charts and your emergency fund." checked={excluded} onChange={setExcluded} />
+      </MoreOptions>}
     </Form>
   </AppModal>;
 }

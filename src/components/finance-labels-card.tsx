@@ -31,9 +31,7 @@ function LabelModal({ initial, onClose }: { initial: FinanceLabel; onClose: () =
   }
   return <AppModal open title={existing ? "Edit label" : "Add label"} onCancel={onClose} footer={<Flex justify="flex-end"><Button type="primary" onClick={save}>{existing ? "Save changes" : "Add label"}</Button></Flex>}>
     <Form layout="vertical" onFinish={save}>
-      <Form.Item label="Preview"><LabelTag label={{ name: name.trim() || "Label name", color }} /></Form.Item>
-      <Form.Item label="Name" required><Input aria-label="Label name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus /></Form.Item>
-      <Form.Item label="Color" required style={{ marginBottom: 0 }}><ColorPicker aria-label="Label color" value={color} disabledAlpha showText onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /></Form.Item>
+      <Form.Item label="Name" required style={{ marginBottom: 0 }}><Flex gap={8}><ColorPicker aria-label="Label color" value={color} disabledAlpha onChangeComplete={(value) => setColor(value.toHexString().toUpperCase())} presets={[{ label: "Colors", colors: LABEL_COLORS }]} /><Input aria-label="Label name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoFocus /></Flex></Form.Item>
     </Form>
   </AppModal>;
 }
