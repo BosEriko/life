@@ -3,7 +3,7 @@ export const NAV_IDS = ["health", "journal", "finance", "recipe"] as const;
 export type NavId = (typeof NAV_IDS)[number];
 
 export const SUBMENU_IDS = {
-  health: ["dashboard", "database", "summary"],
+  health: ["dashboard", "database", "records"],
   journal: ["notes", "tasks", "todo", "board"],
   finance: ["dashboard", "accounts", "records", "budgets", "debts"],
 } as const;
@@ -24,14 +24,18 @@ export function readOrder<T extends string>(value: unknown, ids: readonly T[]): 
   return order;
 }
 
+function renamed(value: unknown, from: string, to: string) {
+  return Array.isArray(value) ? value.map((id) => (id === from ? to : id)) : value;
+}
+
 export function readNavOrder(value: unknown): NavId[] {
-  return readOrder(Array.isArray(value) ? value.map((id) => (id === "records" ? "recipe" : id)) : value, NAV_IDS);
+  return readOrder(renamed(value, "records", "recipe"), NAV_IDS);
 }
 
 export function readSubmenuOrder(value: unknown): SubmenuOrder {
   const data = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   return {
-    health: readOrder(data.health ?? data.records, SUBMENU_IDS.health),
+    health: readOrder(renamed(data.health ?? data.records, "summary", "records"), SUBMENU_IDS.health),
     journal: readOrder(data.journal, SUBMENU_IDS.journal),
     finance: readOrder(data.finance, SUBMENU_IDS.finance),
   };

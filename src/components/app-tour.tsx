@@ -23,7 +23,7 @@ const TOURS: Record<TourName, StepSpec[]> = {
     { target: "account", title: "Profile and settings", description: "Set your units, edit your details, or replay this tour." },
   ],
   health: [
-    { target: "submenu", title: "Health pages", description: "See your days in Dashboard, find foods in Database, and browse your history in Summary." },
+    { target: "submenu", title: "Health pages", description: "See your days in Dashboard, find foods in Database, and browse your history in Records." },
     { target: "health-averages", title: "Your week at a glance", description: "Averages for weight, blood pressure, water, calories and sodium, compared with the week before. Values outside your ideal ranges are flagged." },
     { target: "health-trends", title: "Trends over time", description: "Switch between weight, blood pressure and water, and change the date range above to look further back." },
     { target: "health-habits", title: "Habits", description: "A heatmap of your good and bad habits, so streaks and slips are easy to spot." },
@@ -31,7 +31,7 @@ const TOURS: Record<TourName, StepSpec[]> = {
     { target: "records-add", title: "Add a food or drink", description: "Name it and add calories and sodium. It shows up when you log meals." },
     { target: "records-list", title: "Shared database", description: "Search everything you and others have added, and fix details." },
     { target: "records-summary", title: "Your full history", description: "Browse every health entry you've logged, by date." },
-    { target: "page-actions", title: "Ranges and reports", description: "Set your ideal ranges from Dashboard, or download a PDF of your history from Summary." },
+    { target: "page-actions", title: "Ranges and reports", description: "Set your ideal ranges from Dashboard, or download a PDF of your history from Records." },
     { target: "quick-log", title: "Log in a tap", description: "On Health, this menu adds weight, water, blood pressure, food or habits. It always has a quick note too." },
   ],
   journal: [

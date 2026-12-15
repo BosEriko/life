@@ -47,7 +47,7 @@ export const SUBMENUS: Record<string, { label: string; tabs: SubmenuTab[] }> = {
     tabs: [
       { href: "/health/dashboard", label: "Dashboard", Icon: DashboardOutlined },
       { href: "/health/database", label: "Database", Icon: DatabaseOutlined },
-      { href: "/health/summary", label: "Summary", Icon: UnorderedListOutlined },
+      { href: "/health/records", label: "Records", Icon: UnorderedListOutlined },
     ],
   },
   finance: {

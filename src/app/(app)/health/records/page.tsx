@@ -38,7 +38,7 @@ function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-export default function SummaryPage() {
+export default function HealthRecordsPage() {
   const units = useUnits();
   const { token } = theme.useToken();
   const [reportOpen, setReportOpen] = useState(false);
@@ -219,7 +219,7 @@ export default function SummaryPage() {
   return (
     <div>
       <PageHeading
-        title="Summary"
+        title="Records"
         subtitle={`Browse your complete history across ${total} records.`}
         extra={
         <Button

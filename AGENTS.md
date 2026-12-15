@@ -16,7 +16,7 @@ report/PDF code, the MCP route, or shared UI, verify all four still hold. Say pl
 you actually exercised and which you could only reason through (most need a browser).
 
 Always run `pnpm run lint`, `pnpm exec tsc --noEmit`, and `rm -rf .next && pnpm run build` —
-and confirm the build still lists `/` and `/health/summary` as static (`○`), nothing regressed to
+and confirm the build still lists `/` and `/health/records` as static (`○`), nothing regressed to
 `ƒ`. This project is pnpm-only (see `packageManager` in `package.json`) — never run `npm
 install`/`npm run …` here, it regenerates a stray `package-lock.json` and can desync
 `node_modules` from `pnpm-lock.yaml`.
@@ -78,7 +78,7 @@ that collection count is today, it must not start scaling with component count.
 - **Anything older than the window loads once, on demand, not live** — `useHealthHistory`
   (`src/components/use-health-history.ts`) does a cache-first one-shot `getDocs` for
   `date < cutoff`, module-cached for the session, merged with the window via
-  `src/lib/merge-records.ts`. Use it for "All" / "1Y" ranges, Summary, the PDF, and
+  `src/lib/merge-records.ts`. Use it for "All" / "1Y" ranges, Health Records, the PDF, and
   far-back heatmap paging. It is display-only — never put an editable surface behind it.
 - **Editing modals subscribe to a single day**, via `use-day-records.ts`
   (`where("date", "==", day)` or the day doc), gated on the modal being `open`. This is the
@@ -88,8 +88,8 @@ that collection count is today, it must not start scaling with component count.
   day), expose it on the context, and consume it via `useHealthData()`. Do not add a
   bespoke listener in the consuming component.
 - **`recipes` is the exception to the window:** recipes have no date and all of them must be
-  searchable, so `src/components/recipe-workspace.tsx` owns their one listener and runs it only
-  while `/recipe` is open. Don't add it to the provider or open a second one.
+  searchable, so `src/components/recipes-provider.tsx` owns their one listener and runs it only
+  under `/recipe`. Read them with `useRecipes()`. Don't add it to the provider or open a second one.
 - **Keep every query single-field on `date`** (`where("date", …)` + `orderBy("date")` on
   the *same* field) so it's served by the automatic index — no `firestore.indexes.json`
   entry, no composite index.
