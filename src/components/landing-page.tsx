@@ -39,7 +39,7 @@ const PILLARS: { icon: ReactNode; title: string; body: string; accent: Accent; s
   { icon: <HeartOutlined />, title: "Health", body: "Log the basics in seconds, watch trends take shape, and look back on your full history.", accent: "bp", showcase: "health" },
   { icon: <FileTextOutlined />, title: "Journal", body: "Write it down, plan it out, and check it off.", accent: "notes", showcase: "journal" },
   { icon: <WalletOutlined />, title: "Finance", body: "See where your money goes and how long it would last.", accent: "habits", showcase: "finance" },
-  { icon: <ChefHatIcon />, title: "Recipe", body: "A place for your recipes. Coming soon.", accent: "weight" },
+  { icon: <ChefHatIcon />, title: "Recipe", body: "A new recipe every day, and a place to keep your own.", accent: "weight" },
 ];
 
 const FEATURES: { key: string; icon: ReactNode; label: string; title: string; points: string[]; image: string; alt: string; width: number; height: number; device: "desktop" | "phone"; path: string; accent: Accent }[] = [

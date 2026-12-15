@@ -87,6 +87,9 @@ that collection count is today, it must not start scaling with component count.
   listener) + `useHealthHistory` (deep slice) + `use-day-records` (if it's editable per
   day), expose it on the context, and consume it via `useHealthData()`. Do not add a
   bespoke listener in the consuming component.
+- **`recipes` is the exception to the window:** recipes have no date and all of them must be
+  searchable, so `src/components/recipe-workspace.tsx` owns their one listener and runs it only
+  while `/recipe` is open. Don't add it to the provider or open a second one.
 - **Keep every query single-field on `date`** (`where("date", …)` + `orderBy("date")` on
   the *same* field) so it's served by the automatic index — no `firestore.indexes.json`
   entry, no composite index.

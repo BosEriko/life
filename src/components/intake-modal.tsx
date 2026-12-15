@@ -102,9 +102,11 @@ function fuzzyScore(query: string, target: string): number {
 
 export function IntakeModal({
   open,
+  initial,
   onClose,
 }: {
   open: boolean;
+  initial?: { name: string; category: string; amount: string; calories: number | null; sodium: number | null };
   onClose: () => void;
 }) {
   const { user } = useAuth();
@@ -116,12 +118,12 @@ export function IntakeModal({
   const [date, setDate] = useState<Dayjs>(() => dayjs());
   const [time, setTime] = useState<Dayjs>(() => dayjs());
   const [kind, setKind] = useState<IntakeKind>("food");
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
+  const [name, setName] = useState(initial?.name ?? "");
+  const [category, setCategory] = useState<string | null>(initial?.category ?? null);
   const [junk, setJunk] = useState(false);
-  const [calories, setCalories] = useState<number | null>(null);
-  const [sodium, setSodium] = useState<number | null>(null);
-  const [amount, setAmount] = useState("");
+  const [calories, setCalories] = useState<number | null>(initial?.calories ?? null);
+  const [sodium, setSodium] = useState<number | null>(initial?.sodium ?? null);
+  const [amount, setAmount] = useState(initial?.amount ?? "");
   const [note, setNote] = useState("");
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [editing, setEditing] = useState<IntakeEntry | null>(null);

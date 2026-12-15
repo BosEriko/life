@@ -11,6 +11,8 @@ import { AddTaskModal } from "@/components/tasks-card";
 import { TodoEditor } from "@/components/todo-editor";
 import { HabitModal } from "@/components/habit-modal";
 import { useHealthData } from "@/components/health-data-provider";
+import { RecipeModal } from "@/components/recipe-modal";
+import { ChefHatIcon } from "@/components/chef-hat-icon";
 import { IntakeModal } from "@/components/intake-modal";
 import { NotesModal } from "@/components/notes-modal";
 import { WaterModal } from "@/components/water-modal";
@@ -40,7 +42,7 @@ export function ReportDownload() {
   const pathname = usePathname();
   const router = useRouter();
   const section = pathname.split("/")[1];
-  const [pageModal, setPageModal] = useState<"account" | "record" | "todo" | "task" | null>(null);
+  const [pageModal, setPageModal] = useState<"account" | "record" | "todo" | "task" | "recipe" | null>(null);
   const hasAccount = financeAccounts.some((account) => !account.deletedAt);
   const isDark = useIsDark();
   const accent = (name: Parameters<typeof accentColor>[0]) => ({ color: accentColor(name, isDark) });
@@ -214,6 +216,15 @@ export function ReportDownload() {
             className={`quick-action-health${collapsed ? " quick-action-health-collapsed" : ""}`}
           />
         </>}
+        {section === "recipe" && (
+          <FloatButton
+            icon={<ChefHatIcon style={accent("sodium")} />}
+            tooltip={tip("Add recipe")}
+            aria-label="Add recipe"
+            onClick={() => setPageModal("recipe")}
+            className={`quick-action-health${collapsed ? " quick-action-health-collapsed" : ""}`}
+          />
+        )}
         {section === "health" && pathname !== "/health/dashboard" && (
           <FloatButton
             icon={<DatabaseOutlined style={accent("sodium")} />}
@@ -276,6 +287,7 @@ export function ReportDownload() {
       {pageModal === "account" && <FinanceAccountModal onClose={() => setPageModal(null)} />}
       {pageModal === "record" && <FinanceRecordModal onClose={() => setPageModal(null)} onSaved={() => {}} />}
       {pageModal === "todo" && <TodoEditor initial={null} lists={todoLists} listId="inbox" onClose={() => setPageModal(null)} />}
+      {pageModal === "recipe" && <RecipeModal onClose={() => setPageModal(null)} />}
       <AddTaskModal open={pageModal === "task"} onClose={() => setPageModal(null)} />
     </>
   );
