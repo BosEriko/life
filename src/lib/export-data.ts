@@ -1,10 +1,13 @@
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { dailyBpAverages } from "@/lib/bp-average";
 import { dailyWaterTotals } from "@/lib/water-total";
 import { dailyIntake } from "@/lib/intake-summary";
+import { loadNewestDays } from "@/lib/newest-days";
 import { readHabitChecks, readHabits } from "@/lib/habits";
 
 const MAX_DAYS = 2000;
+const MAX_ENTRIES = 2000;
 
 const RANGE_DAYS: Record<string, number> = {
   "7d": 7,
@@ -80,73 +83,49 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
 
   const userRef = db.collection("users").doc(uid);
 
-  let dailiesQuery = userRef
-    .collection("dailies")
-    .orderBy("date", "desc")
-    .limit(limit);
-  if (from) dailiesQuery = dailiesQuery.where("date", ">=", from);
-  if (to) dailiesQuery = dailiesQuery.where("date", "<=", to);
+  const inRange = (name: string) => {
+    let query = userRef.collection(name).orderBy("date", "desc");
+    if (from) query = query.where("date", ">=", from);
+    if (to) query = query.where("date", "<=", to);
+    return query;
+  };
 
-  let habitsQuery = userRef
-    .collection("habits")
-    .orderBy("date", "desc")
-    .limit(limit);
-  if (from) habitsQuery = habitsQuery.where("date", ">=", from);
-  if (to) habitsQuery = habitsQuery.where("date", "<=", to);
-
-  let bpQuery = userRef
-    .collection("bpReadings")
-    .orderBy("date", "desc")
-    .limit(limit);
-  if (from) bpQuery = bpQuery.where("date", ">=", from);
-  if (to) bpQuery = bpQuery.where("date", "<=", to);
-
-  let waterQuery = userRef
-    .collection("waterLogs")
-    .orderBy("date", "desc")
-    .limit(limit);
-  if (from) waterQuery = waterQuery.where("date", ">=", from);
-  if (to) waterQuery = waterQuery.where("date", "<=", to);
-
-  let intakeQuery = userRef
-    .collection("intake")
-    .orderBy("date", "desc")
-    .limit(limit);
-  if (from) intakeQuery = intakeQuery.where("date", ">=", from);
-  if (to) intakeQuery = intakeQuery.where("date", "<=", to);
-
-  let notesQuery = userRef
-    .collection("notes")
-    .orderBy("date", "desc")
-    .limit(limit);
-  if (from) notesQuery = notesQuery.where("date", ">=", from);
-  if (to) notesQuery = notesQuery.where("date", "<=", to);
+  const newestDays = (name: string) =>
+    loadNewestDays<QueryDocumentSnapshot>(
+      async (after, size) => {
+        const query = inRange(name).limit(size);
+        return (await (after ? query.startAfter(after) : query).get()).docs;
+      },
+      (doc) => String(doc.get("date") ?? ""),
+      limit,
+      MAX_ENTRIES,
+    );
 
   const [
     dailiesSnap,
     habitsSnap,
-    bpSnap,
-    waterSnap,
-    intakeSnap,
-    notesSnap,
+    bpDocs,
+    waterDocs,
+    intakeDocs,
+    noteDocs,
     idealsSnap,
     presetsSnap,
     profileSnap,
     medicalTagsSnap,
   ] = await Promise.all([
-    dailiesQuery.get(),
-    habitsQuery.get(),
-    bpQuery.get(),
-    waterQuery.get(),
-    intakeQuery.get(),
-    notesQuery.get(),
+    inRange("dailies").limit(limit).get(),
+    inRange("habits").limit(limit).get(),
+    newestDays("bpReadings"),
+    newestDays("waterLogs"),
+    newestDays("intake"),
+    newestDays("notes"),
     userRef.collection("ideals").doc("current").get(),
     userRef.collection("presets").orderBy("ml", "asc").get(),
     userRef.collection("profile").doc("current").get(),
     userRef.collection("medicalTags").orderBy("createdAt", "asc").get(),
   ]);
 
-  const bpReadings = bpSnap.docs
+  const bpReadings = bpDocs
     .map((doc) => {
       const b = doc.data();
       return {
@@ -171,7 +150,7 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
     })),
   );
 
-  const waterLogs = waterSnap.docs
+  const waterLogs = waterDocs
     .map((doc) => {
       const w = doc.data();
       return {
@@ -193,7 +172,7 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
     })),
   );
 
-  const intake = intakeSnap.docs
+  const intake = intakeDocs
     .map((doc) => {
       const i = doc.data();
       return {
@@ -214,7 +193,7 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const notes = notesSnap.docs
+  const notes = noteDocs
     .map((doc) => {
       const n = doc.data();
       return {
