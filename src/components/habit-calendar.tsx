@@ -1,9 +1,15 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import { Card, Flex, Grid, Spin, theme, Typography } from "antd";
+import { useMemo, useState } from "react";
+import { EditOutlined } from "@ant-design/icons";
+import { Button, Card, Flex, Grid, Spin, theme, Typography } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
+import { CategoryGlyph } from "@/components/finance-category-icon";
+import { HabitEditor } from "@/components/habit-editor";
 import { Icon } from "@/components/icon";
+import { useUnitsContext } from "@/components/units-provider";
+import { accentColor } from "@/lib/accents";
+import type { HabitDefinition, HabitTone } from "@/lib/habits";
 import { useHealthData } from "@/components/health-data-provider";
 import { useHealthHistory } from "@/components/use-health-history";
 import { mergeById, mergeByDate } from "@/lib/merge-records";
@@ -22,99 +28,10 @@ const WEEKS_SM = 13;
 const CELL = 11;
 const GAP = 3;
 
-type GoodHabit = "bath" | "brushTeeth" | "steps";
-type IntakeHabit = "junkFood" | "junkDrink";
-
-type Habit =
-  | { key: GoodHabit; label: ReactNode; tone: "good"; source: "habit" }
-  | { key: IntakeHabit; label: ReactNode; tone: "bad"; source: "intake" }
-  | {
-      key: "ateOutsideWindow";
-      label: ReactNode;
-      tone: "bad";
-      source: "window";
-    };
-
-const HABIT_GROUPS: { title: string; habits: Habit[] }[] = [
-  {
-    title: "Good habits",
-    habits: [
-      {
-        key: "bath",
-        label: (
-          <>
-            <Icon name="bath" />
-            Bath
-          </>
-        ),
-        tone: "good",
-        source: "habit",
-      },
-      {
-        key: "brushTeeth",
-        label: (
-          <>
-            <Icon name="brush" />
-            Brush
-          </>
-        ),
-        tone: "good",
-        source: "habit",
-      },
-      {
-        key: "steps",
-        label: (
-          <>
-            <Icon name="steps" />
-            10k steps
-          </>
-        ),
-        tone: "good",
-        source: "habit",
-      },
-    ],
-  },
-  {
-    title: "Bad habits",
-    habits: [
-      {
-        key: "junkFood",
-        label: (
-          <>
-            <Icon name="junkFood" />
-            Junk food
-          </>
-        ),
-        tone: "bad",
-        source: "intake",
-      },
-      {
-        key: "junkDrink",
-        label: (
-          <>
-            <Icon name="junkDrink" />
-            Junk drink
-          </>
-        ),
-        tone: "bad",
-        source: "intake",
-      },
-      {
-        key: "ateOutsideWindow",
-        label: (
-          <>
-            <Icon name="clock" />
-            Off-window eating
-          </>
-        ),
-        tone: "bad",
-        source: "window",
-      },
-    ],
-  },
+const GROUPS: { tone: HabitTone; title: string }[] = [
+  { tone: "good", title: "Good habits" },
+  { tone: "bad", title: "Bad habits" },
 ];
-
-const ALL_HABITS: Habit[] = HABIT_GROUPS.flatMap((group) => group.habits);
 
 export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
   const { token } = theme.useToken();
@@ -124,6 +41,8 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
   const hoverTips = screens.md === true;
   const weeks = screens.md === false ? WEEKS_SM : WEEKS;
 
+  const { profile } = useUnitsContext();
+  const [editing, setEditing] = useState<HabitTone | null>(null);
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(
     null,
   );
@@ -188,14 +107,11 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
   }, [intake, hasWindow, eatWindow]);
 
   const isOn = useMemo(() => {
-    return (habit: Habit, dateKey: string): boolean => {
-      if (habit.source === "habit") {
-        return byDate.get(dateKey)?.[habit.key] === true;
-      }
-      if (habit.source === "window") {
-        return outsideWindowByDate.has(dateKey);
-      }
-      return intakeByDate.get(dateKey)?.[habit.key] === true;
+    return (habit: HabitDefinition, dateKey: string): boolean => {
+      if (!habit.tracked) return byDate.get(dateKey)?.done[habit.id] === true;
+      if (habit.id === "ateOutsideWindow") return outsideWindowByDate.has(dateKey);
+      const day = intakeByDate.get(dateKey);
+      return habit.id === "junkDrink" ? day?.junkDrink === true : day?.junkFood === true;
     };
   }, [byDate, intakeByDate, outsideWindowByDate]);
 
@@ -207,36 +123,14 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
     }));
   }, [throughDate, weeks]);
 
-  const visibleDates = useMemo(
-    () => new Set(days.map((day) => day.key)),
-    [days],
-  );
-
-  const figures = useMemo(() => {
-    const map = new Map<string, string>();
-    const intakeDays = Array.from(intakeByDate.values()).filter((day) =>
-      visibleDates.has(day.date),
-    );
-    for (const habit of ALL_HABITS) {
-      if (habit.source === "habit") {
-        let on = 0;
-        for (const date of last7) {
-          if (byDate.get(date)?.[habit.key] === true) on += 1;
-        }
-        map.set(habit.key, `${Math.round((on / 7) * 100)}% consistency`);
-      } else if (habit.source === "window") {
-        let on = 0;
-        for (const date of outsideWindowByDate) {
-          if (visibleDates.has(date)) on += 1;
-        }
-        map.set(habit.key, `${on} ${on === 1 ? "day" : "days"} logged`);
-      } else {
-        const on = intakeDays.filter((day) => day[habit.key]).length;
-        map.set(habit.key, `${on} ${on === 1 ? "day" : "days"} logged`);
-      }
+  const figure = (habit: HabitDefinition) => {
+    if (habit.tone === "good") {
+      const on = [...last7].filter((date) => isOn(habit, date)).length;
+      return `${Math.round((on / 7) * 100)}% consistency`;
     }
-    return map;
-  }, [byDate, last7, intakeByDate, outsideWindowByDate, visibleDates]);
+    const on = days.filter((day) => isOn(habit, day.key)).length;
+    return `${on} ${on === 1 ? "day" : "days"} logged`;
+  };
 
   return (
     <div>
@@ -259,11 +153,10 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
         </Card>
       ) : (
         <Flex vertical gap={24}>
-          {HABIT_GROUPS.map((group) => {
-            const habits = group.habits.filter(
-              (habit) => habit.source !== "window" || hasWindow,
+          {GROUPS.map((group) => {
+            const habits = profile.habits.filter(
+              (habit) => habit.tone === group.tone && !habit.hidden && (habit.id !== "ateOutsideWindow" || hasWindow),
             );
-            if (habits.length === 0) return null;
             return (
             <Card
               key={group.title}
@@ -274,10 +167,14 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
                 boxShadow: token.boxShadowTertiary,
               }}
             >
-              <Typography.Title level={5}>
-                <Icon name="habits" />
-                {group.title}
-              </Typography.Title>
+              <Flex align="center" justify="space-between" gap={8} style={{ marginBottom: 12 }}>
+                <Typography.Title level={5} style={{ margin: 0 }}>
+                  <Icon name="habits" />
+                  {group.title}
+                </Typography.Title>
+                <Button size="small" aria-label={`Edit ${group.title.toLowerCase()}`} icon={<EditOutlined />} onClick={() => setEditing(group.tone)}>Edit</Button>
+              </Flex>
+              {habits.length === 0 && <Typography.Text type="secondary">Nothing to show. Use Edit to add or show a habit.</Typography.Text>}
               <div style={{ overflowX: "auto", paddingBottom: 4 }}>
                 <Flex
                   vertical
@@ -304,7 +201,7 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
                 >
                   <Flex vertical gap={14}>
                     {habits.map((habit) => (
-                      <div key={habit.key}>
+                      <div key={habit.id}>
                         <Flex
                           align="center"
                           justify="space-between"
@@ -315,23 +212,26 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
                             type="secondary"
                             style={{ fontSize: 12 }}
                           >
-                            {habit.label}
+                            <CategoryGlyph icon={habit.icon} style={{ width: 14, marginRight: 8, color: group.tone === "good" ? accentColor("habits", isDark) : undefined }} />
+                            {habit.name}
                           </Typography.Text>
                           <Tip
                             placement="left"
                             title={
-                              habit.source === "habit"
+                              habit.tone === "good"
                                 ? "How many of the last 7 days you did this, out of 7."
-                                : habit.source === "window"
+                                : habit.id === "ateOutsideWindow"
                                   ? `Days with any eating outside your window, over the ${weeks} weeks shown.`
-                                  : `Days with junk logged, over the ${weeks} weeks shown.`
+                                  : habit.tracked
+                                    ? `Days with junk logged, over the ${weeks} weeks shown.`
+                                    : `Days you checked this, over the ${weeks} weeks shown.`
                             }
                           >
                             <Typography.Text
                               type="secondary"
                               style={{ fontSize: 12, cursor: "help" }}
                             >
-                              {figures.get(habit.key)}
+                              {figure(habit)}
                             </Typography.Text>
                           </Tip>
                         </Flex>
@@ -374,6 +274,8 @@ export function HabitCalendar({ throughDate }: { throughDate: Dayjs }) {
           })}
         </Flex>
       )}
+
+      {editing && <HabitEditor tone={editing} onClose={() => setEditing(null)} />}
 
       {tip ? (
         <div

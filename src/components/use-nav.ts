@@ -13,7 +13,7 @@ export function useNav() {
     label: SUBMENUS[section].label,
     tabs: orderBy(SUBMENUS[section].tabs.map((tab) => ({ ...tab, id: tab.href.split("/")[2] })), profile.submenuOrder[section]),
   });
-  const submenus: Record<SubmenuSection, OrderedSubmenu> = { health: ordered("health"), journal: ordered("journal"), finance: ordered("finance") };
+  const submenus: Record<SubmenuSection, OrderedSubmenu> = { health: ordered("health"), journal: ordered("journal"), finance: ordered("finance"), food: ordered("food") };
   const items = orderBy(NAV, profile.navOrder).map((item) => (isSubmenuSection(item.id) ? { ...item, key: submenus[item.id].tabs[0].href } : item));
   const submenuFor = (pathname: string) => {
     const section = pathname.split("/")[1];

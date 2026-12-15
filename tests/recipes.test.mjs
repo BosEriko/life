@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesRecipe, recipeLines, recipeValidation, scaleIngredient } from "../src/lib/recipes.ts";
+import { matchesRecipe, measuredIngredient, readSeenRecipes, recipeLines, recipeValidation, scaleIngredient, withoutNumbers } from "../src/lib/recipes.ts";
 import { readSpoonacularRecipe } from "../src/lib/spoonacular.ts";
 import { canSpend, claimState, ensureDaily, FRESH_MS, openRecipe, RETRY_MS, utcDay } from "../src/lib/recipe-cache.ts";
 
@@ -24,7 +24,7 @@ function memoryStore({ cache = {}, catalog = [], usage = { total: 0, people: {} 
     releaseDaily: async (day, failedAt) => { daily[day] = { claimedAt: null, failedAt }; },
     finishDaily: async (day, recipe, now) => {
       daily[day] = { recipeId: recipe.recipeId };
-      cache[recipe.recipeId] = { details: recipe.details, fetchedAt: now };
+      cache[recipe.recipeId] = { details: recipe.details, raw: recipe.raw, complete: false, fetchedAt: now };
       catalog.push({ recipeId: recipe.recipeId, title: recipe.details.title, image: null, minutes: 30, calories: 100, day });
     },
     claimRefresh: async (id, now) => {
@@ -33,7 +33,7 @@ function memoryStore({ cache = {}, catalog = [], usage = { total: 0, people: {} 
       return state;
     },
     releaseRefresh: async (id, failedAt) => { attempts[id] = { claimedAt: null, failedAt }; },
-    finishRefresh: async (id, next, now) => { attempts[id] = undefined; cache[id] = { details: next, fetchedAt: now }; },
+    finishRefresh: async (id, next, now) => { attempts[id] = undefined; cache[id] = { details: next.details, raw: next.raw, complete: true, fetchedAt: now }; },
     reserve: async (day, uid, points) => { if (!canSpend(usage, uid, points)) return false; add(uid, points); return true; },
     settle: async (day, uid, difference) => add(uid, difference),
   };
@@ -41,7 +41,7 @@ function memoryStore({ cache = {}, catalog = [], usage = { total: 0, people: {} 
 
 function provider(reply) {
   const calls = { random: 0, byId: 0 };
-  return { calls, random: async () => { calls.random += 1; return reply; }, byId: async () => { calls.byId += 1; return reply; } };
+  return { calls, random: async () => { calls.random += 1; return reply; }, byId: async (id, everything) => { calls.byId += 1; calls.everything = everything; return reply; } };
 }
 
 test("ingredient amounts scale and lines without a leading amount stay as written", () => {
@@ -59,6 +59,12 @@ test("ingredient amounts scale and lines without a leading amount stay as writte
   for (const line of ["Salt to taste", "2% milk", "1/0 cup nothing"]) assert.equal(scaleIngredient(line, 2), line);
   assert.equal(scaleIngredient("0.333 cup milk", 1), "0.333 cup milk");
   assert.equal(scaleIngredient("1 tsp salt", 0.1), "0.1 tsp salt");
+});
+
+test("list numbers are removed but amounts are kept", () => {
+  assert.deepEqual(withoutNumbers(["1. Preheat the oven.", "2) Mix.", "3.Bake.", "Step 4: Cool.", "5.", "Serve."]), ["Preheat the oven.", "Mix.", "Bake.", "Cool.", "Serve."]);
+  const amounts = ["1.5 cups rice", "2 eggs", "1 (14 oz) can tomatoes", "350 g flour"];
+  assert.deepEqual(withoutNumbers(amounts), amounts);
 });
 
 test("a recipe needs a name, servings and an ingredient", () => {
@@ -100,7 +106,7 @@ test("provider replies are read safely when fields are missing", () => {
 
 test("the daily recipe is fetched once, even when people arrive together", async () => {
   const store = memoryStore();
-  const source = provider({ recipe: { recipeId: 1, details: details("One") }, points: 1.51 });
+  const source = provider({ recipe: { recipeId: 1, details: details("One"), raw: {} }, points: 1.51 });
   const load = () => ensureDaily(store, source, () => NOW, async () => {});
   const [first, second] = await Promise.all([load(), load()]);
   await load();
@@ -123,8 +129,8 @@ test("a failed daily fetch shows the latest past recipe and waits before trying 
 });
 
 test("a cached recipe is used for an hour, then refreshed", async () => {
-  const store = memoryStore({ cache: { 1: { details: details("Old"), fetchedAt: NOW } } });
-  const source = provider({ recipe: { recipeId: 1, details: details("New") }, points: 1.1 });
+  const store = memoryStore({ cache: { 1: { details: details("Old"), raw: {}, complete: true, fetchedAt: NOW } } });
+  const source = provider({ recipe: { recipeId: 1, details: details("New"), raw: {} }, points: 1.1 });
   assert.equal((await openRecipe(store, source, "me", 1, () => NOW + FRESH_MS - 1)).title, "Old");
   assert.equal(source.calls.byId, 0);
   assert.equal((await openRecipe(store, source, "me", 1, () => NOW + FRESH_MS)).title, "New");
@@ -134,8 +140,8 @@ test("a cached recipe is used for an hour, then refreshed", async () => {
 
 test("an old cached recipe is still shown when it can't be refreshed", async () => {
   const later = NOW + 30 * 24 * FRESH_MS;
-  const cache = () => ({ 1: { details: details("Old"), fetchedAt: NOW } });
-  const good = provider({ recipe: { recipeId: 1, details: details("New") }, points: 1 });
+  const cache = () => ({ 1: { details: details("Old"), raw: {}, complete: true, fetchedAt: NOW } });
+  const good = provider({ recipe: { recipeId: 1, details: details("New"), raw: {} }, points: 1 });
   const failing = provider({ recipe: null, points: 0 });
   const throwing = { random: async () => { throw new Error("down"); }, byId: async () => { throw new Error("down"); } };
   assert.equal((await openRecipe(memoryStore({ cache: cache() }), failing, "me", 1, () => later)).title, "Old");
@@ -148,8 +154,67 @@ test("an old cached recipe is still shown when it can't be refreshed", async () 
 });
 
 test("a recipe the app never showed is not fetched", async () => {
-  const source = provider({ recipe: { recipeId: 9, details: details("Nine") }, points: 1 });
+  const source = provider({ recipe: { recipeId: 9, details: details("Nine"), raw: {} }, points: 1 });
   assert.equal(await openRecipe(memoryStore(), source, "me", 9, () => NOW), null);
   assert.equal(source.calls.byId, 0);
   assert.equal(utcDay(Date.UTC(2026, 11, 15, 23, 59)), "2026-12-15");
+});
+
+const kitchen = {
+  id: 7, title: "Pasta", summary: "A <b>good</b> dish. If you like this recipe, take a look at these similar recipes: <a href='x'>Other</a>.",
+  vegetarian: true, diets: ["vegetarian", "lacto ovo vegetarian"], cuisines: ["italian"], pricePerServing: 163.15, healthScore: 19,
+  extendedIngredients: [
+    { name: "cauliflower", original: "about 2 cups cauliflower", measures: { metric: { amount: 473.176, unitShort: "ml" }, us: { amount: 2, unitShort: "cups" } } },
+    { name: "salt", original: "salt, to taste", measures: { metric: { amount: 2, unitShort: "servings" }, us: { amount: 2, unitShort: "servings" } } },
+  ],
+  analyzedInstructions: [{ steps: [{ step: "Boil.", equipment: [{ name: "pot" }] }, { step: "Stir.", equipment: [{ name: "pot" }, { name: "bowl" }] }] }],
+  nutrition: {
+    nutrients: [{ name: "Protein", amount: 19.456, unit: "g", percentOfDailyNeeds: 38.9 }, { name: "Broken" }],
+    flavonoids: [{ name: "Cyanidin", amount: 0, unit: "mg" }, { name: "Quercetin", amount: 1.2, unit: "mg" }],
+    caloricBreakdown: { percentProtein: 13, percentFat: 30, percentCarbs: 57 },
+    weightPerServing: { amount: 250, unit: "g" },
+    ingredients: [{ name: "cauliflower", nutrients: [{ name: "Calories", amount: 25, unit: "kcal" }] }],
+  },
+  winePairing: { pairedWines: ["chardonnay"], pairingText: "Goes well." },
+  taste: { sweetness: 28.79, spiciness: 4 },
+};
+
+test("everything the provider offers about a recipe is read", () => {
+  const { details: read, raw } = readSpoonacularRecipe(kitchen);
+  const { extra } = read;
+  assert.equal(extra.summary, "A good dish.");
+  assert.deepEqual(extra.tags, ["Vegetarian", "Lacto ovo vegetarian"]);
+  assert.deepEqual(extra.cuisines, ["Italian"]);
+  assert.equal(extra.costPerServing, 1.63);
+  assert.deepEqual(extra.equipment, ["Pot", "Bowl"]);
+  assert.deepEqual(extra.nutrients, [{ name: "Protein", amount: 19.46, unit: "g", percent: 38.9 }]);
+  assert.deepEqual(extra.flavonoids.map((item) => item.name), ["Quercetin"]);
+  assert.deepEqual(extra.breakdown, { protein: 13, fat: 30, carbs: 57 });
+  assert.deepEqual(extra.servingWeight, { amount: 250, unit: "g" });
+  assert.deepEqual(extra.wine, { wines: ["Chardonnay"], text: "Goes well." });
+  assert.deepEqual(extra.taste, [{ name: "Sweetness", amount: 29 }]);
+  assert.equal(raw.winePairing.pairingText, "Goes well.");
+  assert.equal(measuredIngredient(extra.ingredientItems[0], "metric", 2), "946 ml cauliflower");
+  assert.equal(measuredIngredient(extra.ingredientItems[0], "us", 2), "4 cups cauliflower");
+  assert.equal(measuredIngredient(extra.ingredientItems[1], "metric", 2), "salt, to taste");
+});
+
+test("wine and taste are asked for once and kept through later refreshes", async () => {
+  const store = memoryStore({ cache: { 7: { details: details("Pasta"), raw: {}, complete: false, fetchedAt: NOW } } });
+  const full = provider({ recipe: readSpoonacularRecipe(kitchen), points: 2.6 });
+  assert.equal((await openRecipe(store, full, "me", 7, () => NOW)).extra.wine.text, "Goes well.");
+  assert.equal(full.calls.everything, true);
+  const plain = provider({ recipe: readSpoonacularRecipe({ ...kitchen, winePairing: undefined, taste: undefined }), points: 1.1 });
+  const later = await openRecipe(store, plain, "me", 7, () => NOW + FRESH_MS);
+  assert.equal(plain.calls.everything, false);
+  assert.equal(later.extra.wine.text, "Goes well.");
+  assert.equal(later.extra.taste[0].amount, 29);
+  assert.equal(store.cache[7].raw.taste.sweetness, 28.79);
+});
+
+test("history lists the latest seen recipe first and skips broken entries", () => {
+  const seen = readSeenRecipes({ 5: { title: "Soup", seenAt: "2026-12-14" }, 9: { title: "Pasta", image: "x", seenAt: "2026-12-16" }, bad: { title: "No id" }, 3: null });
+  assert.deepEqual(seen.map((recipe) => recipe.recipeId), [9, 5]);
+  assert.equal(seen[1].image, null);
+  assert.deepEqual(readSeenRecipes(undefined), []);
 });

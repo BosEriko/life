@@ -2,6 +2,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { dailyBpAverages } from "@/lib/bp-average";
 import { dailyWaterTotals } from "@/lib/water-total";
 import { dailyIntake } from "@/lib/intake-summary";
+import { readHabitChecks, readHabits } from "@/lib/habits";
 
 const MAX_DAYS = 2000;
 
@@ -241,15 +242,24 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
   const habitDataById = new Map<string, Record<string, unknown>>();
   for (const doc of habitsSnap.docs) habitDataById.set(doc.id, doc.data());
 
+  const habitList = readHabits(profileSnap.data()?.habits);
+  const checkedHabits = habitList.filter((habit) => !habit.tracked);
+
   const dailyDates = new Set<string>([
     ...dailyDataById.keys(),
     ...habitDataById.keys(),
+    ...bpByDate.keys(),
+    ...waterByDate.keys(),
+    ...intakeByDate.keys(),
   ]);
 
   const dailies = Array.from(dailyDates)
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, limit)
     .map((date) => {
       const d = dailyDataById.get(date) ?? {};
       const h = habitDataById.get(date);
+      const checks = readHabitChecks(h);
       const bp = bpByDate.get(date);
       const water = waterByDate.get(date);
       const meals = intakeByDate.get(date);
@@ -270,6 +280,7 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
         bath: h ? clean(h.bath) : null,
         brushTeeth: h ? clean(h.brushTeeth) : null,
         steps: h ? clean(h.steps) : null,
+        habits: Object.fromEntries(checkedHabits.flatMap((habit) => (checks[habit.id] === undefined ? [] : [[habit.name, checks[habit.id]]]))),
         updatedAt: toIso(d.updatedAt),
       };
     })
@@ -328,6 +339,7 @@ export async function fetchExportData(uid: string, opts: ExportOptions = {}) {
     range: { from, to },
     count: dailies.length,
     dailies,
+    habits: checkedHabits.map(({ name, tone }) => ({ name, tone })),
     bpReadings,
     waterLogs,
     intake,

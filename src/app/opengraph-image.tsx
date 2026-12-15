@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const alt =
-  "Life Tracker — a private daily tracker for habits, hydration, nutrition, weight, blood pressure, and notes";
+  "Life Tracker: health, journal, finances, recipes and meal plans in one calm place.";
 
 export const size = { width: 1200, height: 630 };
 
@@ -64,7 +64,7 @@ export default function Image() {
               lineHeight: 1.05,
             }}
           >
-            A calmer way to track your health
+            Your everyday life, in one calm place
           </div>
           <div
             style={{
@@ -74,8 +74,8 @@ export default function Image() {
               maxWidth: 940,
             }}
           >
-            Habits, hydration, nutrition, weight, blood pressure, and notes — in
-            one daily view.
+            Health, journal, finances, recipes and meal plans. Private by
+            default.
           </div>
         </div>
 

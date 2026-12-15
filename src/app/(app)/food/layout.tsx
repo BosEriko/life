@@ -1,5 +1,5 @@
 import { RecipesProvider } from "@/components/recipes-provider";
 
-export default function RecipeLayout({ children }: LayoutProps<"/recipe">) {
+export default function FoodLayout({ children }: LayoutProps<"/food">) {
   return <RecipesProvider>{children}</RecipesProvider>;
 }

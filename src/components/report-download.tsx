@@ -216,7 +216,7 @@ export function ReportDownload() {
             className={`quick-action-health${collapsed ? " quick-action-health-collapsed" : ""}`}
           />
         </>}
-        {section === "recipe" && (
+        {section === "food" && (
           <FloatButton
             icon={<ChefHatIcon style={accent("sodium")} />}
             tooltip={tip("Add recipe")}

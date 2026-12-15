@@ -9,7 +9,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
 import { useHealthHistory } from "@/components/use-health-history";
 import { mergeById, mergeByDate } from "@/lib/merge-records";
-import { useUnits } from "@/components/units-provider";
+import { useUnits, useUnitsContext } from "@/components/units-provider";
 import { todayKey, type DailyEntry } from "@/models/users/dailies";
 import { type HabitEntry } from "@/models/users/habits";
 import { dailyBpAverages } from "@/models/users/bp-readings";
@@ -50,17 +50,11 @@ const FIELDS = [
   { key: "sodium", label: "Sodium" },
   { key: "junkFood", label: "Junk food" },
   { key: "junkDrink", label: "Junk drink" },
-  { key: "bath", label: "Bath" },
-  { key: "brush", label: "Brush" },
-  { key: "steps", label: "10k steps" },
 ] as const;
 
-type FieldKey = (typeof FIELDS)[number]["key"];
+type FieldKey = (typeof FIELDS)[number]["key"] | `habit:${string}`;
 
-const DEFAULT_FIELDS = FIELDS.map((field) => field.key).filter(
-  (key): key is FieldKey =>
-    key !== "bath" && key !== "brush" && key !== "steps",
-);
+const DEFAULT_FIELDS: FieldKey[] = FIELDS.map((field) => field.key);
 
 function mean(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -99,6 +93,8 @@ export function ReportModal({
 }) {
   const units = useUnits();
   const { user } = useAuth();
+  const { profile } = useUnitsContext();
+  const checkedHabits = profile.habits.filter((habit) => !habit.tracked);
   const { message } = App.useApp();
 
   const [range, setRange] = useState<Range>("30");
@@ -155,13 +151,15 @@ export function ReportModal({
   const rows = useMemo(() => {
     const byDate = new Map<string, DailyEntry>();
     for (const entry of entries) byDate.set(entry.date, entry);
-    for (const habit of habitEntries) {
-      if (!byDate.has(habit.date)) {
-        byDate.set(habit.date, {
-          date: habit.date,
-          weight: null,
-          updatedAt: null,
-        });
+    const otherDates = [
+      ...habitEntries.map((habit) => habit.date),
+      ...dailyBp.keys(),
+      ...dailyWater.keys(),
+      ...dailyIntakeMap.keys(),
+    ];
+    for (const date of otherDates) {
+      if (!byDate.has(date)) {
+        byDate.set(date, { date, weight: null, updatedAt: null });
       }
     }
     return withinRange(
@@ -170,7 +168,7 @@ export function ReportModal({
       ),
       range,
     );
-  }, [entries, habitEntries, range]);
+  }, [entries, habitEntries, dailyBp, dailyWater, dailyIntakeMap, range]);
   const bpRows = useMemo(
     () => withinRange(Array.from(dailyBp.values()), range),
     [dailyBp, range],
@@ -286,28 +284,16 @@ export function ReportModal({
           "Junk drink days",
           String(intakeRows.filter((day) => day.junkDrink).length),
         ]);
-      if (has("bath"))
+      for (const habit of checkedHabits) {
+        if (!has(`habit:${habit.id}`)) continue;
         summaryBody.push([
-          "Bath days",
+          `${habit.name} days`,
           String(
-            rows.filter((entry) => habitByDate.get(entry.date)?.bath).length,
-          ),
-        ]);
-      if (has("brush"))
-        summaryBody.push([
-          "Brush days",
-          String(
-            rows.filter((entry) => habitByDate.get(entry.date)?.brushTeeth)
+            rows.filter((entry) => habitByDate.get(entry.date)?.done[habit.id])
               .length,
           ),
         ]);
-      if (has("steps"))
-        summaryBody.push([
-          "10k step days",
-          String(
-            rows.filter((entry) => habitByDate.get(entry.date)?.steps).length,
-          ),
-        ]);
+      }
 
       autoTable(doc, {
         startY: 42,
@@ -376,24 +362,14 @@ export function ReportModal({
           header: "Junk D",
           cell: (_entry, _bp, _water, intake) => (intake?.junkDrink ? "Y" : ""),
         });
-      if (has("bath"))
+      for (const item of checkedHabits) {
+        if (!has(`habit:${item.id}`)) continue;
         columns.push({
-          header: "Bath",
+          header: item.name,
           cell: (_entry, _bp, _water, _intake, habit) =>
-            habit?.bath ? "Y" : "",
+            habit?.done[item.id] ? "Y" : "",
         });
-      if (has("brush"))
-        columns.push({
-          header: "Brush",
-          cell: (_entry, _bp, _water, _intake, habit) =>
-            habit?.brushTeeth ? "Y" : "",
-        });
-      if (has("steps"))
-        columns.push({
-          header: "Steps",
-          cell: (_entry, _bp, _water, _intake, habit) =>
-            habit?.steps ? "Y" : "",
-        });
+      }
 
       autoTable(doc, {
         startY: summaryEnd + 6,
@@ -647,10 +623,10 @@ export function ReportModal({
       <Checkbox.Group
         value={fields}
         onChange={(value) => setFields(value as FieldKey[])}
-        options={FIELDS.map((field) => ({
-          label: field.label,
-          value: field.key,
-        }))}
+        options={[
+          ...FIELDS.map((field) => ({ label: field.label, value: field.key as FieldKey })),
+          ...checkedHabits.map((habit) => ({ label: habit.name, value: `habit:${habit.id}` as FieldKey })),
+        ]}
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(2, 1fr)",

@@ -45,11 +45,19 @@ export function RecentEntries() {
   );
 
   const recent = useMemo(() => {
-    const cutoff = dayjs(todayKey()).subtract(DAYS - 1, "day");
-    return entries.filter(
-      (entry) => !dayjs(entry.date).isBefore(cutoff, "day"),
-    );
-  }, [entries]);
+    const cutoff = dayjs(todayKey()).subtract(DAYS - 1, "day").format("YYYY-MM-DD");
+    const weights = new Map(entries.map((entry) => [entry.date, entry.weight]));
+    const dates = new Set([
+      ...entries.filter((entry) => entry.weight != null).map((entry) => entry.date),
+      ...dailyBp.keys(),
+      ...dailyWater.keys(),
+      ...dailyMeals.keys(),
+    ]);
+    return [...dates]
+      .filter((date) => date >= cutoff)
+      .sort((a, b) => b.localeCompare(a))
+      .map((date) => ({ date, weight: weights.get(date) ?? null }));
+  }, [entries, dailyBp, dailyWater, dailyMeals]);
 
   return (
     <div>
@@ -218,6 +226,12 @@ export function RecentEntries() {
                         {meals.sodium} mg
                       </Typography.Text>
                     </IdealTip>
+                  </Typography.Text>
+                ) : null}
+                {meals && meals.calories <= 0 && meals.sodium <= 0 ? (
+                  <Typography.Text type="secondary">
+                    <Icon name="intake" style={{ marginRight: 4 }} />
+                    <Typography.Text strong>{meals.count} food or drink logged</Typography.Text>
                   </Typography.Text>
                 ) : null}
               </Flex>

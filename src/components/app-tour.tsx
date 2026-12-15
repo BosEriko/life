@@ -17,7 +17,7 @@ type StepSpec = { target: string | null; title: string; description: string };
 const TOURS: Record<TourName, StepSpec[]> = {
   welcome: [
     { target: null, title: "Welcome to Life Tracker", description: "Your health, plans, and money. Let’s take a quick look." },
-    { target: "main-nav", title: "Four sections", description: "Health, Journal, Finance, and Recipe. Switch sections here." },
+    { target: "main-nav", title: "Four sections", description: "Health, Journal, Finance, and Food. Switch sections here." },
     { target: "quick-log", title: "Quick actions", description: "Shortcuts for the page you’re on, plus a quick note from anywhere." },
     { target: "getting-started", title: "Your next steps", description: "Pick any action. Your progress updates as you go." },
     { target: "account", title: "Profile and settings", description: "Set your units, edit your details, or replay this tour." },

@@ -8,8 +8,9 @@ import dayjs, { type Dayjs } from "dayjs";
 import { useAuth } from "@/components/auth-provider";
 import { useHabitDoc } from "@/components/use-day-records";
 import { Icon } from "@/components/icon";
+import { useUnitsContext } from "@/components/units-provider";
 import { relativeDate, todayKey } from "@/models/users/dailies";
-import { saveHabits, type HabitInput } from "@/models/users/habits";
+import { saveHabits } from "@/models/users/habits";
 
 export function HabitModal({
   open,
@@ -20,6 +21,7 @@ export function HabitModal({
 }) {
   const { user } = useAuth();
   const { message } = App.useApp();
+  const { profile } = useUnitsContext();
   const [date, setDate] = useState<Dayjs>(() => dayjs());
   const [override, setOverride] = useState<Record<string, boolean>>({});
 
@@ -27,9 +29,10 @@ export function HabitModal({
 
   const entry = useHabitDoc(dateKey, open);
 
-  const bath = override.bath ?? entry?.bath ?? false;
-  const brushTeeth = override.brushTeeth ?? entry?.brushTeeth ?? false;
-  const steps = override.steps ?? entry?.steps ?? false;
+  const groups = [
+    { tone: "good", label: "Good habits" },
+    { tone: "bad", label: "Bad habits" },
+  ].map((group) => ({ ...group, habits: profile.habits.filter((habit) => habit.tone === group.tone && !habit.tracked && !habit.hidden) })).filter((group) => group.habits.length > 0);
 
   function changeDate(next: Dayjs) {
     setDate(next);
@@ -42,11 +45,10 @@ export function HabitModal({
     onClose();
   }
 
-  function toggle(field: "bath" | "brushTeeth" | "steps", value: boolean) {
+  function toggle(id: string, value: boolean) {
     if (!user) return;
-    setOverride((prev) => ({ ...prev, [field]: value }));
-    const patch: HabitInput = { [field]: value };
-    saveHabits(user.uid, dateKey, patch).catch(() =>
+    setOverride((prev) => ({ ...prev, [id]: value }));
+    saveHabits(user.uid, dateKey, id, value).catch(() =>
       message.error("Could not save."),
     );
     message.success(navigator.onLine ? "Saved" : "Saved offline · will sync");
@@ -85,26 +87,19 @@ export function HabitModal({
             <Icon name="habits" />
             {relativeDate(dateKey)}
           </Typography.Text>
-          <Flex gap={20} wrap align="center">
-            <Checkbox
-              checked={bath}
-              onChange={(event) => toggle("bath", event.target.checked)}
-            >
-              Bath
-            </Checkbox>
-            <Checkbox
-              checked={brushTeeth}
-              onChange={(event) => toggle("brushTeeth", event.target.checked)}
-            >
-              Brush
-            </Checkbox>
-            <Checkbox
-              checked={steps}
-              onChange={(event) => toggle("steps", event.target.checked)}
-            >
-              10,000 steps
-            </Checkbox>
-          </Flex>
+          {groups.length === 0 && <Typography.Text type="secondary">No habits to check off. Add or show some from the habit cards in Health.</Typography.Text>}
+          {groups.map((group) => (
+            <div key={group.tone}>
+              {(groups.length > 1 || group.tone === "bad") && <Typography.Text strong style={{ display: "block", fontSize: 13, margin: "8px 0 6px" }}>{group.label}</Typography.Text>}
+              <Flex gap={20} wrap align="center" style={{ rowGap: 10 }}>
+                {group.habits.map((habit) => (
+                  <Checkbox key={habit.id} checked={override[habit.id] ?? entry?.done[habit.id] ?? false} onChange={(event) => toggle(habit.id, event.target.checked)}>
+                    <span style={{ overflowWrap: "anywhere" }}>{habit.name}</span>
+                  </Checkbox>
+                ))}
+              </Flex>
+            </div>
+          ))}
         </Flex>
       </Flex>
     </AppModal>

@@ -9,7 +9,7 @@ import { ReportModal } from "@/components/report-modal";
 import { useHealthData } from "@/components/health-data-provider";
 import { useHealthHistory } from "@/components/use-health-history";
 import { mergeById, mergeByDate } from "@/lib/merge-records";
-import { useUnits } from "@/components/units-provider";
+import { useUnits, useUnitsContext } from "@/components/units-provider";
 import { formatVolume, formatWeight } from "@/lib/units";
 import { type DailyEntry } from "@/models/users/dailies";
 import { type HabitEntry } from "@/models/users/habits";
@@ -40,6 +40,7 @@ function capitalize(value: string) {
 
 export default function HealthRecordsPage() {
   const units = useUnits();
+  const { profile } = useUnitsContext();
   const { token } = theme.useToken();
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -90,21 +91,15 @@ export default function HealthRecordsPage() {
     [units.weight],
   );
 
+  const checkedHabits = profile.habits.filter((habit) => !habit.tracked);
   const habitColumns: TableProps<HabitEntry>["columns"] = [
     { title: "Date", dataIndex: "date", render: dateLabel, width: 150 },
-    { title: "Bath", dataIndex: "bath", render: doneLabel, width: 120 },
-    {
-      title: "Brushed teeth",
-      dataIndex: "brushTeeth",
-      render: doneLabel,
-      width: 150,
-    },
-    {
-      title: "10,000 steps",
-      dataIndex: "steps",
-      render: doneLabel,
-      width: 130,
-    },
+    ...checkedHabits.map((habit) => ({
+      title: habit.name,
+      key: habit.id,
+      render: (_: unknown, entry: HabitEntry) => doneLabel(entry.done[habit.id] ?? null),
+      width: 140,
+    })),
   ];
 
   const waterColumns: TableProps<WaterLog>["columns"] = [
@@ -194,7 +189,7 @@ export default function HealthRecordsPage() {
     {
       key: "habits",
       label: "Habits",
-      children: table(habits, habitColumns, "date", dataReady, 420),
+      children: table(habits, habitColumns, "date", dataReady, 150 + checkedHabits.length * 140),
     },
     {
       key: "water",

@@ -1,6 +1,6 @@
 import { collection, deleteDoc, doc, onSnapshot, setDoc, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
-import type { OwnRecipe, SavedRecipe, UserRecipe } from "@/lib/recipes";
+import { readSeenRecipes, type OwnRecipe, type SavedRecipe, type SeenRecipe, type UserRecipe } from "@/lib/recipes";
 
 function recipesCollection(uid: string) {
   return collection(getFirebaseDb(), "users", uid, "recipes");
@@ -46,4 +46,16 @@ export function saveProviderRecipe(uid: string, recipe: Pick<SavedRecipe, "recip
 
 export function deleteRecipe(uid: string, id: string) {
   return deleteDoc(doc(recipesCollection(uid), id));
+}
+
+function seenDoc(uid: string) {
+  return doc(getFirebaseDb(), "users", uid, "recipeHistory", "daily");
+}
+
+export function watchSeenRecipes(uid: string, onChange: (recipes: SeenRecipe[]) => void, onError: (error: Error) => void) {
+  return onSnapshot(seenDoc(uid), (snapshot) => onChange(readSeenRecipes(snapshot.data()?.recipes)), onError);
+}
+
+export function saveSeenRecipe(uid: string, { recipeId, title, image }: Pick<SeenRecipe, "recipeId" | "title" | "image">) {
+  return setDoc(seenDoc(uid), { recipes: { [recipeId]: { title, image, seenAt: new Date().toISOString() } } }, { merge: true });
 }

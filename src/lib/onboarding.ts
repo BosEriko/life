@@ -50,7 +50,7 @@ type Range = { min: number | null; max: number | null };
 export type OnboardingData = {
   dailies: { weight: number | null }[];
   waterLogs: unknown[];
-  habits: { bath: boolean | null; brushTeeth: boolean | null; steps: boolean | null }[];
+  habits: { bath: boolean | null; brushTeeth: boolean | null; steps: boolean | null; done?: Record<string, boolean> }[];
   bpReadings: unknown[];
   intake: unknown[];
   ideals: Record<string, Range | { start: string | null; end: string | null }>;
@@ -72,7 +72,7 @@ export function onboardingSteps(data: OnboardingData, profile: OnboardingProfile
   return [
     { id: "weight", section: "Health", title: "Log your weight", description: "Your first entry starts the weight trend on your dashboard.", done: data.dailies.some((entry) => entry.weight != null) },
     { id: "water", section: "Health", title: "Log a glass of water", description: "Track how much you drink through the day.", done: data.waterLogs.length > 0 },
-    { id: "habit", section: "Health", title: "Check off a habit", description: "Mark daily habits like brushing your teeth or getting your steps in.", done: data.habits.some((entry) => entry.bath != null || entry.brushTeeth != null || entry.steps != null) },
+    { id: "habit", section: "Health", title: "Check off a habit", description: "Mark daily habits like brushing your teeth or getting your steps in.", done: data.habits.some((entry) => entry.bath != null || entry.brushTeeth != null || entry.steps != null || Object.keys(entry.done ?? {}).length > 0) },
     { id: "ideals", section: "Health", title: "Set your ideal ranges", description: "Targets for weight, blood pressure and more, so values outside them are flagged.", done: hasIdeals(data.ideals) },
     { id: "todo", section: "Journal", title: "Add a to-do", description: "Keep projects and next steps in one list.", done: data.todos.length > 0 },
     { id: "routine", section: "Journal", title: "Set up a routine", description: "Recurring tasks that repeat daily, weekly, monthly or yearly.", done: data.tasks.length > 0 },

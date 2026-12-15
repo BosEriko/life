@@ -89,7 +89,11 @@ that collection count is today, it must not start scaling with component count.
   bespoke listener in the consuming component.
 - **`recipes` is the exception to the window:** recipes have no date and all of them must be
   searchable, so `src/components/recipes-provider.tsx` owns their one listener and runs it only
-  under `/recipe`. Read them with `useRecipes()`. Don't add it to the provider or open a second one.
+  under `/food`. Read them with `useRecipes()`. Don't add it to the provider or open a second one.
+  The same provider listens to `recipeHistory/daily`, one document of every daily recipe seen.
+- **`mealPlans` holds one document per week** (id is that week's Monday), so it stays out of the
+  provider too. `src/components/use-meal-week.ts` listens to the one week on screen, only on the
+  Food pages that show it.
 - **Keep every query single-field on `date`** (`where("date", …)` + `orderBy("date")` on
   the *same* field) so it's served by the automatic index — no `firestore.indexes.json`
   entry, no composite index.

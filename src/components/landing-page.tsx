@@ -38,8 +38,8 @@ const CTA_CHIPS: { icon: ReactNode; label: string; value: string }[] = [
 const PILLARS: { icon: ReactNode; title: string; body: string; accent: Accent; showcase?: string }[] = [
   { icon: <HeartOutlined />, title: "Health", body: "Log the basics in seconds, watch trends take shape, and look back on your full history.", accent: "bp", showcase: "health" },
   { icon: <FileTextOutlined />, title: "Journal", body: "Write it down, plan it out, and check it off.", accent: "notes", showcase: "journal" },
-  { icon: <WalletOutlined />, title: "Finance", body: "See where your money goes and how long it would last.", accent: "habits", showcase: "finance" },
-  { icon: <ChefHatIcon />, title: "Recipe", body: "A new recipe every day, and a place to keep your own.", accent: "weight" },
+  { icon: <WalletOutlined />, title: "Finance", body: "Budget your month, pay down debts, and know how long your money would last.", accent: "habits", showcase: "finance" },
+  { icon: <ChefHatIcon />, title: "Food", body: "A new recipe every day, a place to keep your own, and a plan for the week.", accent: "weight", showcase: "food" },
 ];
 
 const FEATURES: { key: string; icon: ReactNode; label: string; title: string; points: string[]; image: string; alt: string; width: number; height: number; device: "desktop" | "phone"; path: string; accent: Accent }[] = [
@@ -50,11 +50,11 @@ const FEATURES: { key: string; icon: ReactNode; label: string; title: string; po
     title: "See how your days add up.",
     points: ["Weight, water, food, blood pressure and habits", "Ideal ranges that gently flag what’s off", "Trends, weekly averages and heatmaps"],
     image: "phone",
-    alt: "The Health dashboard on a phone, with weekly averages for weight, blood pressure, water, calories and sodium, and upcoming tasks.",
+    alt: "The Health dashboard on a phone, with weekly averages for weight, blood pressure, water, calories and sodium.",
     width: 780,
     height: 1688,
     device: "phone",
-    path: "/",
+    path: "/health/dashboard",
     accent: "bp",
   },
   {
@@ -62,11 +62,11 @@ const FEATURES: { key: string; icon: ReactNode; label: string; title: string; po
     icon: <FileTextOutlined />,
     label: "Journal",
     title: "Plan the day, then let it go.",
-    points: ["Notes by date or on a calendar", "Routines that repeat on your schedule", "To-dos on a list or a board"],
+    points: ["Notes by date or on a calendar", "Routines that repeat, with subtasks", "To-dos on a list or a board"],
     image: "board",
     alt: "The to-do board with columns for upcoming, to do, in progress and completed.",
     width: 1836,
-    height: 675,
+    height: 660,
     device: "desktop",
     path: "/journal/board",
     accent: "notes",
@@ -76,21 +76,35 @@ const FEATURES: { key: string; icon: ReactNode; label: string; title: string; po
     icon: <WalletOutlined />,
     label: "Finance",
     title: "Know how long your money lasts.",
-    points: ["Cash, bank, e-wallet and card accounts", "Expenses, income and transfers", "An emergency fund goal you choose"],
-    image: "finance",
-    alt: "The Finance dashboard showing emergency fund coverage against a six-month goal and four colored account cards.",
+    points: ["Budgets that show if you’re on pace", "A Jobless Mode that freezes the extras", "Debt payoff plans and an emergency fund goal"],
+    image: "budgets",
+    alt: "The Budgets page with a monthly total, a Jobless Mode button, and colored budget bars for rent and groceries.",
     width: 1836,
-    height: 720,
+    height: 795,
     device: "desktop",
-    path: "/finance/dashboard",
+    path: "/finance/budgets",
     accent: "habits",
+  },
+  {
+    key: "food",
+    icon: <ChefHatIcon />,
+    label: "Food",
+    title: "Know what’s for dinner.",
+    points: ["A new recipe every day, with full nutrition", "Your own recipes, scaled to any serving size", "A weekly meal planner"],
+    image: "planner",
+    alt: "The meal planner with breakfast, lunch, dinner and snacks planned from Monday to Thursday.",
+    width: 1836,
+    height: 783,
+    device: "desktop",
+    path: "/food/planner",
+    accent: "weight",
   },
 ];
 
 const HEALTH_HIGHLIGHTS: { label: string; value: string; note: string; accent: Accent }[] = [
-  { label: "Weight", value: "70.3 kg", note: "−0.3 kg vs last week", accent: "weight" },
-  { label: "Blood pressure", value: "117/76", note: "Within your range", accent: "bp" },
-  { label: "Water", value: "2.63 L", note: "On target today", accent: "water" },
+  { label: "Weight", value: "70.3 kg", note: "−0.1 kg vs last week", accent: "weight" },
+  { label: "Blood pressure", value: "118/76", note: "Within your range", accent: "bp" },
+  { label: "Water", value: "2.66 L", note: "On target today", accent: "water" },
 ];
 
 const ROTATE_MS = 6000;
@@ -103,7 +117,7 @@ const EVERYDAY: { icon: ReactNode; title: string; body: string; accent: Accent }
   { icon: <MobileOutlined />, title: "Install it on your phone", body: "Add it to your home screen and open it like a regular app.", accent: "weight" },
   { icon: <FilePdfOutlined />, title: "PDF reports", body: "Download a report with summaries, daily tables and trend charts for any date range.", accent: "bp" },
   { icon: <ShareAltOutlined />, title: "Read-only share links", body: "Let family or a doctor see your data, with an optional expiry and view limit.", accent: "calories" },
-  { icon: <ApiOutlined />, title: "Connect AI assistants", body: "Give Claude, ChatGPT or other MCP apps read-only access to ask about your own data.", accent: "bpLow" },
+  { icon: <ApiOutlined />, title: "Connect AI assistants", body: "Give Claude, ChatGPT or other MCP apps read-only access to ask about your health data and notes.", accent: "bpLow" },
 ];
 
 const STEPS: { icon: ReactNode; title: string; body: string; accent: Accent }[] = [
@@ -115,7 +129,7 @@ const STEPS: { icon: ReactNode; title: string; body: string; accent: Accent }[] 
 const FAQ: { question: string; answer: string }[] = [
   { question: "Who can see my data?", answer: "Only you, while you’re signed in. Each account only ever sees its own entries. If you want someone else to see them, you create a read-only share link and decide when it expires." },
   { question: "Does it work without an internet connection?", answer: "Yes. Your entries are saved on your device first and sync automatically when your connection comes back." },
-  { question: "Can I get my data out?", answer: "You can download a PDF report for any date range and choose which fields it includes. You can also connect an AI assistant with read-only access to ask questions about your history." },
+  { question: "Can I get my data out?", answer: "You can download a PDF report for any date range and choose which fields it includes. You can also connect an AI assistant with read-only access to ask questions about your health history and notes." },
   { question: "Can I use it on my phone?", answer: "Yes. It’s designed for phones first, and you can install it on your home screen so it opens like a regular app." },
   { question: "What if I stop using it?", answer: "You can delete your account from your profile whenever you like." },
 ];
@@ -294,12 +308,12 @@ export function LandingPage() {
           <div style={{ ...container, position: "relative", padding: compact ? "48px 20px 72px" : "72px 20px 112px" }}>
           <div style={{ display: "grid", gridTemplateColumns: compact ? "minmax(0, 1fr)" : "minmax(0, 5fr) minmax(0, 6fr)", alignItems: "center", gap: compact ? 48 : 64 }}>
             <div className="landing-hero-in" style={{ minWidth: 0 }}>
-              <Eyebrow>HEALTH · JOURNAL · MONEY</Eyebrow>
+              <Eyebrow>HEALTH · JOURNAL · MONEY · FOOD</Eyebrow>
               <Typography.Title level={1} style={{ margin: "16px 0", fontSize: "clamp(36px, 5vw, 52px)", lineHeight: 1.08, fontWeight: 800 }}>
-                A calm place for your health, plans and money.
+                A calm place for your health, plans, money and meals.
               </Typography.Title>
               <Typography.Paragraph type="secondary" style={{ fontSize: 16, lineHeight: 1.65, margin: 0, maxWidth: 520 }}>
-                Keep a private, everyday record of how you feel, what you plan and where your money goes, then notice the patterns without pressure.
+                Keep a private, everyday record of how you feel, what you plan, where your money goes and what you cook, then notice the patterns without pressure.
               </Typography.Paragraph>
               <Flex gap={8} wrap style={{ marginTop: 28 }}>
                 <Button type="primary" size="large" href="/register" style={{ height: 48, paddingInline: 24 }}>
@@ -321,7 +335,7 @@ export function LandingPage() {
 
             <div className="landing-hero-in" style={{ minWidth: 0, ...delay(2) }}>
               <TiltCard>
-                <Screenshot name="health" alt="The Health dashboard with weekly averages for weight, blood pressure, water, calories and sodium, a weight trend chart, and upcoming tasks." width={1920} height={1350} device="desktop" path="/" priority sizes="(max-width: 767px) 100vw, 640px" />
+                <Screenshot name="health" alt="The Health dashboard with weekly averages for weight, blood pressure, water, calories and sodium, a weight trend chart, and habit heatmaps." width={1920} height={1350} device="desktop" path="/health/dashboard" priority sizes="(max-width: 767px) 100vw, 640px" />
               </TiltCard>
             </div>
           </div>
@@ -365,7 +379,7 @@ export function LandingPage() {
             <Typography.Title level={2} style={sectionTitle}>Everything you need, nothing you don’t.</Typography.Title>
           </Flex>
           <div className="reveal" style={{ ...delay(1), display: "grid", gridTemplateColumns: compact ? "minmax(0, 1fr)" : "minmax(0, 4fr) minmax(0, 8fr)", alignItems: "center", gap: compact ? 20 : 48, marginTop: compact ? 28 : 48 }}>
-            <div role="tablist" aria-label="App sections" style={{ display: compact ? "grid" : "flex", gridTemplateColumns: compact ? "repeat(3, minmax(0, 1fr))" : undefined, flexDirection: compact ? undefined : "column", gap: compact ? 8 : 12, minWidth: 0 }}>
+            <div role="tablist" aria-label="App sections" style={{ display: compact ? "grid" : "flex", gridTemplateColumns: compact ? `repeat(${FEATURES.length}, minmax(0, 1fr))` : undefined, flexDirection: compact ? undefined : "column", gap: compact ? 8 : 12, minWidth: 0 }}>
               {FEATURES.map((feature, index) => {
                 const selected = index === active;
                 const color = accentColor(feature.accent, isDark);
@@ -423,7 +437,7 @@ export function LandingPage() {
                 );
               })}
             </div>
-            <div id="showcase-panel" role="tabpanel" aria-labelledby={`showcase-tab-${FEATURES[active].key}`} style={{ minWidth: 0, display: "grid", placeItems: "center", height: compact ? undefined : SHOWCASE_HEIGHT }}>
+            <div id="showcase-panel" role="tabpanel" aria-labelledby={`showcase-tab-${FEATURES[active].key}`} style={{ minWidth: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", placeItems: "center", height: compact ? undefined : SHOWCASE_HEIGHT }}>
               {FEATURES[active].device === "phone" ? (
                 <Flex key={FEATURES[active].key} className="landing-fade" align="center" justify="center" gap={compact ? 0 : 28} style={{ width: "100%" }}>
                   <div style={{ width: compact ? 220 : 230, flexShrink: 0 }}>

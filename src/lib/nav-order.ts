@@ -1,4 +1,4 @@
-export const NAV_IDS = ["health", "journal", "finance", "recipe"] as const;
+export const NAV_IDS = ["health", "journal", "finance", "food"] as const;
 
 export type NavId = (typeof NAV_IDS)[number];
 
@@ -6,6 +6,7 @@ export const SUBMENU_IDS = {
   health: ["dashboard", "database", "records"],
   journal: ["notes", "tasks", "todo", "board"],
   finance: ["dashboard", "accounts", "records", "budgets", "debts"],
+  food: ["dashboard", "planner", "saved", "history"],
 } as const;
 
 export type SubmenuSection = keyof typeof SUBMENU_IDS;
@@ -29,7 +30,7 @@ function renamed(value: unknown, from: string, to: string) {
 }
 
 export function readNavOrder(value: unknown): NavId[] {
-  return readOrder(renamed(value, "records", "recipe"), NAV_IDS);
+  return readOrder(renamed(renamed(value, "records", "food"), "recipe", "food"), NAV_IDS);
 }
 
 export function readSubmenuOrder(value: unknown): SubmenuOrder {
@@ -38,6 +39,7 @@ export function readSubmenuOrder(value: unknown): SubmenuOrder {
     health: readOrder(renamed(data.health ?? data.records, "summary", "records"), SUBMENU_IDS.health),
     journal: readOrder(data.journal, SUBMENU_IDS.journal),
     finance: readOrder(data.finance, SUBMENU_IDS.finance),
+    food: readOrder(data.food, SUBMENU_IDS.food),
   };
 }
 

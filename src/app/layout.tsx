@@ -19,7 +19,7 @@ const sans = Manrope({
 });
 
 const DESCRIPTION =
-  "A private daily tracker for habits, hydration, nutrition, weight, blood pressure, and notes.";
+  "A private place for your health, journal, finances, recipes, and meal plans.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://life.boseriko.com"),

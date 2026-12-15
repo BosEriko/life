@@ -14,19 +14,15 @@ import {
   type Timestamp,
 } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
+import { habitCheckPayload, readHabitChecks } from "@/lib/habits";
 
 export type HabitEntry = {
   date: string;
   bath: boolean | null;
   brushTeeth: boolean | null;
   steps: boolean | null;
+  done: Record<string, boolean>;
   updatedAt: Timestamp | null;
-};
-
-export type HabitInput = {
-  bath?: boolean;
-  brushTeeth?: boolean;
-  steps?: boolean;
 };
 
 function habitsCollection(uid: string) {
@@ -37,16 +33,12 @@ export function habitDocRef(uid: string, date: string) {
   return doc(habitsCollection(uid), date);
 }
 
-export async function saveHabits(uid: string, date: string, input: HabitInput) {
-  const payload: Record<string, unknown> = {
-    date,
-    updatedAt: serverTimestamp(),
-  };
-  if (input.bath !== undefined) payload.bath = input.bath;
-  if (input.brushTeeth !== undefined) payload.brushTeeth = input.brushTeeth;
-  if (input.steps !== undefined) payload.steps = input.steps;
-
-  await setDoc(habitDocRef(uid, date), payload, { merge: true });
+export async function saveHabits(uid: string, date: string, id: string, checked: boolean) {
+  await setDoc(
+    habitDocRef(uid, date),
+    { date, ...habitCheckPayload(id, checked), updatedAt: serverTimestamp() },
+    { merge: true },
+  );
 }
 
 export function mapHabitDoc(
@@ -58,6 +50,7 @@ export function mapHabitDoc(
     bath: (data.bath as boolean | undefined) ?? null,
     brushTeeth: (data.brushTeeth as boolean | undefined) ?? null,
     steps: (data.steps as boolean | undefined) ?? null,
+    done: readHabitChecks(data),
     updatedAt: (data.updatedAt as Timestamp | undefined) ?? null,
   };
 }

@@ -1,11 +1,13 @@
 import {
   AppstoreOutlined,
+  CalendarOutlined,
   CheckSquareOutlined,
   DashboardOutlined,
   DatabaseOutlined,
   FileTextOutlined,
   FundOutlined,
   HeartOutlined,
+  HistoryOutlined,
   IdcardOutlined,
   InteractionOutlined,
   MedicineBoxOutlined,
@@ -32,7 +34,7 @@ export const NAV: NavItem[] = [
   { id: "health", key: "/health/dashboard", label: "Health", accent: "habits", Icon: HeartOutlined },
   { id: "journal", key: "/journal/notes", label: "Journal", accent: "notes", Icon: FileTextOutlined },
   { id: "finance", key: "/finance/dashboard", label: "Finance", accent: "water", Icon: WalletOutlined },
-  { id: "recipe", key: "/recipe", label: "Recipe", accent: "sodium", Icon: ChefHatIcon },
+  { id: "food", key: "/food/dashboard", label: "Food", accent: "sodium", Icon: ChefHatIcon },
 ];
 
 export type SubmenuTab = {
@@ -58,6 +60,15 @@ export const SUBMENUS: Record<string, { label: string; tabs: SubmenuTab[] }> = {
       { href: "/finance/records", label: "Records", Icon: UnorderedListOutlined },
       { href: "/finance/budgets", label: "Budgets", Icon: FundOutlined },
       { href: "/finance/debts", label: "Debts", Icon: InteractionOutlined },
+    ],
+  },
+  food: {
+    label: "Food",
+    tabs: [
+      { href: "/food/dashboard", label: "Dashboard", Icon: DashboardOutlined },
+      { href: "/food/planner", label: "Meal planner", Icon: CalendarOutlined },
+      { href: "/food/saved", label: "Saved", Icon: HeartOutlined },
+      { href: "/food/history", label: "History", Icon: HistoryOutlined },
     ],
   },
   journal: {

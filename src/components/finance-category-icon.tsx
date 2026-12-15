@@ -132,6 +132,13 @@ import {
   faCircleQuestion,
   faRightLeft,
   faTrashCan,
+  faBath,
+  faShoePrints,
+  faBed,
+  faPersonRunning,
+  faGlassWater,
+  faBottleWater,
+  faClock,
 } from "@fortawesome/free-solid-svg-icons";
 import type { FinanceCategory } from "@/lib/finance-categories";
 import {
@@ -272,6 +279,13 @@ const CATEGORY_ICON_LIST: IconDefinition[] = [
   faCircleQuestion,
   faRightLeft,
   faTrashCan,
+  faBath,
+  faShoePrints,
+  faBed,
+  faPersonRunning,
+  faGlassWater,
+  faBottleWater,
+  faClock,
 ];
 
 const CATEGORY_ICONS = new Map(CATEGORY_ICON_LIST.map((icon) => [icon.iconName as string, icon]));

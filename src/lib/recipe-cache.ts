@@ -6,16 +6,17 @@ export const CLAIM_MS = 15 * 1000;
 export const DAILY_POINTS = 45;
 export const PERSON_POINTS = 15;
 const RANDOM_COST = 1.51;
-const DETAILS_COST = 1.5;
+const DETAILS_COST = 1.1;
+const EVERYTHING_COST = 2.6;
 const WAIT_STEPS = 6;
 
-export type ProviderRecipe = { recipeId: number; details: RecipeDetails };
+export type ProviderRecipe = { recipeId: number; details: RecipeDetails; raw: Record<string, unknown> };
 export type ProviderReply = { recipe: ProviderRecipe | null; points: number | null };
-export type RecipeProvider = { random: () => Promise<ProviderReply>; byId: (id: number) => Promise<ProviderReply> };
+export type RecipeProvider = { random: () => Promise<ProviderReply>; byId: (id: number, everything: boolean) => Promise<ProviderReply> };
 
 export type Attempt = { claimedAt: number | null; failedAt: number | null };
 export type Claim = "won" | "busy" | "waiting" | "done";
-export type CachedRecipe = { details: RecipeDetails; fetchedAt: number };
+export type CachedRecipe = { details: RecipeDetails; raw: Record<string, unknown>; complete: boolean; fetchedAt: number };
 export type Usage = { total: number; people: Record<string, number> };
 
 export type RecipeStore = {
@@ -26,7 +27,7 @@ export type RecipeStore = {
   finishDaily: (day: string, recipe: ProviderRecipe, now: number) => Promise<void>;
   claimRefresh: (id: number, now: number) => Promise<Claim>;
   releaseRefresh: (id: number, failedAt: number | null) => Promise<void>;
-  finishRefresh: (id: number, details: RecipeDetails, now: number) => Promise<void>;
+  finishRefresh: (id: number, recipe: ProviderRecipe, now: number) => Promise<void>;
   reserve: (day: string, uid: string | null, points: number) => Promise<boolean>;
   settle: (day: string, uid: string | null, difference: number) => Promise<void>;
 };
@@ -35,8 +36,17 @@ export function utcDay(now: number) {
   return new Date(now).toISOString().slice(0, 10);
 }
 
-export function isFresh(fetchedAt: number, now: number) {
-  return now - fetchedAt < FRESH_MS;
+export function isFresh({ complete, fetchedAt }: Pick<CachedRecipe, "complete" | "fetchedAt">, now: number) {
+  return complete && now - fetchedAt < FRESH_MS;
+}
+
+export function withKeptExtras(recipe: ProviderRecipe, cached: CachedRecipe): ProviderRecipe {
+  const { extra } = recipe.details;
+  return {
+    ...recipe,
+    details: extra ? { ...recipe.details, extra: { ...extra, wine: extra.wine ?? cached.details.extra?.wine ?? null, taste: extra.taste ?? cached.details.extra?.taste ?? null } } : recipe.details,
+    raw: { ...recipe.raw, winePairing: extra?.wine ? recipe.raw.winePairing : cached.raw.winePairing ?? null, taste: extra?.taste ? recipe.raw.taste : cached.raw.taste ?? null },
+  };
 }
 
 export function claimState(attempt: Attempt, now: number): Claim {
@@ -79,10 +89,10 @@ export async function ensureDaily(store: RecipeStore, provider: RecipeProvider |
 export async function openRecipe(store: RecipeStore, provider: RecipeProvider | null, uid: string, id: number, now: () => number = Date.now) {
   const cached = await store.cached(id);
   if (!cached) return null;
-  if (!provider || isFresh(cached.fetchedAt, now())) return cached.details;
+  if (!provider || isFresh(cached, now())) return cached.details;
   try {
     if ((await store.claimRefresh(id, now())) !== "won") return cached.details;
-    const recipe = await paidCall(store, utcDay(now()), uid, DETAILS_COST, () => provider.byId(id));
+    const recipe = await paidCall(store, utcDay(now()), uid, cached.complete ? DETAILS_COST : EVERYTHING_COST, () => provider.byId(id, !cached.complete));
     if (recipe === "limited") {
       await store.releaseRefresh(id, null);
       return cached.details;
@@ -91,8 +101,9 @@ export async function openRecipe(store: RecipeStore, provider: RecipeProvider | 
       await store.releaseRefresh(id, now());
       return cached.details;
     }
-    await store.finishRefresh(id, recipe.details, now());
-    return recipe.details;
+    const merged = withKeptExtras(recipe, cached);
+    await store.finishRefresh(id, merged, now());
+    return merged.details;
   } catch {
     return cached.details;
   }

@@ -2,6 +2,7 @@ import { FirebaseError } from "firebase/app";
 import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
 import { EMPTY_ONBOARDING, readOnboarding, type Onboarding, type OnboardingSection } from "@/lib/onboarding";
+import { readHabits, type HabitDefinition } from "@/lib/habits";
 import { NAV_IDS, readNavOrder, readOrder, readSubmenuOrder, SUBMENU_IDS, type NavId, type SubmenuOrder, type SubmenuSection } from "@/lib/nav-order";
 import {
   isHeightUnit,
@@ -27,10 +28,11 @@ export type Profile = {
   onboarding: Onboarding;
   navOrder: NavId[];
   submenuOrder: SubmenuOrder;
+  habits: HabitDefinition[];
   googleSignIn: boolean;
 };
 
-export type ProfileInput = Partial<Omit<Profile, "onboarding" | "navOrder" | "submenuOrder" | "googleSignIn">>;
+export type ProfileInput = Partial<Omit<Profile, "onboarding" | "navOrder" | "submenuOrder" | "habits" | "googleSignIn">>;
 
 export const EMPTY_PROFILE: Profile = {
   name: null,
@@ -45,6 +47,7 @@ export const EMPTY_PROFILE: Profile = {
   onboarding: EMPTY_ONBOARDING,
   navOrder: [...NAV_IDS],
   submenuOrder: readSubmenuOrder(undefined),
+  habits: readHabits(undefined),
   googleSignIn: true,
 };
 
@@ -96,6 +99,7 @@ export function watchProfile(
         onboarding: readOnboarding(data.onboarding),
         navOrder: readNavOrder(data.navOrder),
         submenuOrder: readSubmenuOrder(data.submenuOrder),
+        habits: readHabits(data.habits),
         googleSignIn: data.googleSignIn !== false,
       });
     },
@@ -136,6 +140,18 @@ export function saveSubmenuOrder(uid: string, section: SubmenuSection, order: st
     { submenuOrder: { [section]: readOrder(order, SUBMENU_IDS[section]) }, updatedAt: serverTimestamp() },
     { merge: true },
   );
+}
+
+export function saveHabit(uid: string, { id, name, icon, tone, order, hidden }: HabitDefinition) {
+  return setDoc(profileDoc(uid), { habits: { [id]: { name, icon, tone, order, hidden } }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+export function saveHabitHidden(uid: string, id: string, hidden: boolean) {
+  return setDoc(profileDoc(uid), { habits: { [id]: { hidden } }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+export function deleteHabit(uid: string, id: string) {
+  return setDoc(profileDoc(uid), { habits: { [id]: { deleted: true } }, updatedAt: serverTimestamp() }, { merge: true });
 }
 
 export function saveGoogleSignIn(uid: string, enabled: boolean) {

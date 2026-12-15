@@ -31,6 +31,7 @@ test("each step ticks itself from the matching data", () => {
   assert.equal(done({ ...empty, waterLogs: [{}] }).water, true);
   assert.equal(done({ ...empty, habits: [{ bath: null, brushTeeth: null, steps: null }] }).habit, false);
   assert.equal(done({ ...empty, habits: [{ bath: null, brushTeeth: true, steps: null }] }).habit, true);
+  assert.equal(done({ ...empty, habits: [{ bath: null, brushTeeth: null, steps: null, done: { read: true } }] }).habit, true);
   assert.equal(done({ ...empty, ideals: { ...empty.ideals, weight: { min: 60, max: null } } }).ideals, true);
   assert.equal(done({ ...empty, ideals: { ...empty.ideals, eatingWindow: { start: "08:00", end: null } } }).ideals, true);
   assert.equal(done({ ...empty, todos: [{}] }).todo, true);

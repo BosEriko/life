@@ -1,3 +1,33 @@
+export type Nutrient = { name: string; amount: number; unit: string; percent: number | null };
+export type Measure = { amount: number; unit: string };
+export type IngredientItem = { name: string; text: string; metric: Measure | null; us: Measure | null };
+
+export type RecipeExtra = {
+  summary: string;
+  prepMinutes: number | null;
+  cookMinutes: number | null;
+  tags: string[];
+  cuisines: string[];
+  dishTypes: string[];
+  occasions: string[];
+  healthScore: number | null;
+  score: number | null;
+  likes: number | null;
+  smartPoints: number | null;
+  costPerServing: number | null;
+  license: string | null;
+  equipment: string[];
+  ingredientItems: IngredientItem[];
+  nutrients: Nutrient[];
+  properties: Nutrient[];
+  flavonoids: Nutrient[];
+  ingredientNutrition: { name: string; nutrients: Nutrient[] }[];
+  breakdown: { protein: number; fat: number; carbs: number } | null;
+  servingWeight: Measure | null;
+  wine: { wines: string[]; text: string } | null;
+  taste: { name: string; amount: number }[] | null;
+};
+
 export type RecipeDetails = {
   title: string;
   image: string | null;
@@ -9,6 +39,7 @@ export type RecipeDetails = {
   sodium: number | null;
   sourceName: string | null;
   sourceUrl: string | null;
+  extra?: RecipeExtra;
 };
 
 export type CatalogRecipe = { recipeId: number; title: string; image: string | null; minutes: number | null; calories: number | null; day: string };
@@ -29,12 +60,33 @@ export type OwnRecipe = {
 
 export type SavedRecipe = { id: string; kind: "saved"; recipeId: number; title: string; image: string | null; savedAt: string };
 
+export type SeenRecipe = { recipeId: number; title: string; image: string | null; seenAt: string };
+
+export function readSeenRecipes(value: unknown): SeenRecipe[] {
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value as Record<string, Partial<SeenRecipe> | null>)
+    .flatMap(([id, recipe]): SeenRecipe[] => (recipe && Number(id) > 0 && typeof recipe.title === "string" ? [{ recipeId: Number(id), title: recipe.title, image: recipe.image ?? null, seenAt: recipe.seenAt ?? "" }] : []))
+    .sort((a, b) => b.seenAt.localeCompare(a.seenAt) || b.recipeId - a.recipeId);
+}
+
 export type UserRecipe = OwnRecipe | SavedRecipe;
 
 export const RECIPE_LIMITS = { title: 120, lines: 100, line: 500, note: 2000 };
 
+export function recipeHref(id: string) {
+  return `/food/recipe/${encodeURIComponent(id)}`;
+}
+
+export function recipeFacts(minutes: number | null | undefined, calories: number | null | undefined) {
+  return [minutes != null && `${minutes} min`, calories != null && `${calories.toLocaleString()} kcal`].filter(Boolean).join(" · ");
+}
+
 export function recipeLines(text: string) {
   return text.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+export function withoutNumbers(lines: string[]) {
+  return lines.map((line) => line.replace(/^\s*(?:step\s*\d{1,2}\s*[.):-]?|\d{1,2}\s*[.)](?!\d))\s*/i, "")).filter(Boolean);
 }
 
 export function recipeValidation(recipe: Pick<OwnRecipe, "title" | "servings" | "ingredients" | "steps">) {
@@ -83,4 +135,10 @@ export function scaleIngredient(line: string, factor: number) {
   if (!Number.isFinite(first) || (second !== null && !Number.isFinite(second))) return line;
   const scaled = formatAmount(first * factor) + (second === null ? "" : match[3] + formatAmount(second * factor));
   return (match[1] ?? "") + scaled + line.slice(match[0].length);
+}
+
+export function measuredIngredient(item: IngredientItem, system: "metric" | "us", factor: number) {
+  const measure = item[system];
+  if (!measure || measure.unit.toLowerCase().startsWith("serving")) return scaleIngredient(item.text, factor);
+  return [formatAmount(measure.amount * factor), measure.unit, item.name].filter(Boolean).join(" ");
 }

@@ -38,12 +38,16 @@ function isRscRequest(request, url) {
   return request.headers.get("rsc") === "1" || url.searchParams.has("_rsc");
 }
 
+function shellPath(url) {
+  return url.pathname.startsWith("/food/recipe/") ? "/food/recipe" : url.pathname;
+}
+
 function pageKey(url) {
-  return new URL(url.pathname, url.origin).toString();
+  return new URL(shellPath(url), url.origin).toString();
 }
 
 function rscKey(request, url) {
-  const key = new URL(url.pathname, url.origin);
+  const key = new URL(shellPath(url), url.origin);
   key.searchParams.set("__sw", "rsc");
   for (const name of RSC_VARIANT_HEADERS) {
     const value = request.headers.get(name);

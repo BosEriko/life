@@ -145,7 +145,7 @@ export async function GET(
     generatedAt: data.generatedAt,
     range: data.range,
     count: data.count,
-    dailies: data.dailies,
+    dailies: data.dailies.map((day) => ({ ...day, habits: undefined })),
     ideals: data.ideals,
     link,
   });
