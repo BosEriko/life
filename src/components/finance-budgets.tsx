@@ -394,6 +394,8 @@ function OutsideBudgetsModal({ records, label, currency, onClose, onChanged }: {
 
 const VIEW_KEY = "finance-budgets-view";
 
+const FROZEN_COLOR = "#6B7280";
+
 function loadView(): "cards" | "list" {
   try {
     return window.localStorage.getItem(VIEW_KEY) === "cards" ? "cards" : "list";
@@ -522,7 +524,7 @@ export function FinanceBudgets() {
   const muted = { color: "inherit" };
   const limitOf = (budget: FinanceBudget) => states.get(budget.id)?.frozen ? <><s>{money(budget.amountMinor, currency)}</s> {money(0, currency)}</> : money(budget.amountMinor, currency);
   const surface = (budget: FinanceBudget): CSSProperties => {
-    const fill = surfaceColor(budget.color);
+    const fill = surfaceColor(isFrozen(budget, jobLossMode) ? FROZEN_COLOR : budget.color);
     return { position: "relative", overflow: "hidden", background: fill, borderColor: fill, color: accountTextColor(fill), cursor: "pointer" };
   };
   const listBody = (budget: FinanceBudget) => {
