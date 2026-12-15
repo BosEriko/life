@@ -22,6 +22,7 @@ import { CategoryBadge, CategoryGlyph } from "@/components/finance-category-icon
 import { CategoryMultiSelect } from "@/components/finance-category-select";
 import { IconColorButton } from "@/components/icon-color-button";
 import { MoreOptions, OptionSwitch } from "@/components/more-options";
+import { RecordSortSelect, sortRecords, type RecordSort } from "@/components/record-sort";
 import { FinanceEntryRow } from "@/components/finance-entry-row";
 import { LabelMultiSelect, LabelTags } from "@/components/finance-label-select";
 import { LABEL_COLORS, recordLabels, type FinanceLabel } from "@/lib/finance-labels";
@@ -346,6 +347,7 @@ function RecordList({ records, onChanged }: { records: FinanceRecord[]; onChange
   const { token } = theme.useToken();
   const { financeCategories, financeAccounts, financeCurrency: currency } = useHealthData();
   const [editing, setEditing] = useState<FinanceRecord | null>(null);
+  const [sort, setSort] = useState<RecordSort>("newest");
   const accountNames = new Map(financeAccounts.map((account) => [account.id, account.name]));
   function remove(record: FinanceRecord) {
     if (!user) return;
@@ -354,7 +356,8 @@ function RecordList({ records, onChanged }: { records: FinanceRecord[]; onChange
     onChanged();
   }
   return <>
-  {records.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No records in this period." /> : <Flex vertical gap={10}>{records.map((record) => {
+  {records.length > 1 && <RecordSortSelect value={sort} onChange={setSort} />}
+  {records.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No records in this period." /> : <Flex vertical gap={10}>{sortRecords(records, sort).map((record) => {
       const category = resolveCategory(financeCategories, record.category);
       return (
         <div key={record.id} style={{ padding: "14px 16px", borderRadius: token.borderRadius, background: token.colorFillSecondary }}>

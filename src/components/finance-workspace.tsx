@@ -8,6 +8,7 @@ import { PageHeading } from "@/components/page-heading";
 import { AppModal } from "@/components/app-modal";
 import { FinanceAccountModal } from "@/components/finance-account-modal";
 import { accountOption, FinanceRecordModal } from "@/components/finance-record-modal";
+import { RecordSortSelect, sortRecords, type RecordSort } from "@/components/record-sort";
 import { useAuth } from "@/components/auth-provider";
 import { useHealthData } from "@/components/health-data-provider";
 import { useFinanceHistory } from "@/components/use-health-history";
@@ -49,6 +50,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
   }, [user, wiseLinked, message]);
   const [showHidden, setShowHidden] = useState(false);
   const [personId, setPersonId] = useState<string | null>(null);
+  const [personSort, setPersonSort] = useState<RecordSort>("newest");
   const history = useFinanceHistory(view === "records" || view === "debts", cutoff);
   const [modal, setModal] = useState<"account" | "record" | null>(null);
   const [editingAccount, setEditingAccount] = useState<FinanceAccount | null>(null);
@@ -184,7 +186,7 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
     </div>
   );
   const person = personId ? debtAccounts.find((account) => account.id === personId) ?? null : null;
-  const personRecords = person ? allRecords.filter((record) => record.type === "debt" && record.destinationId === person.id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id)) : [];
+  const personRecords = person ? allRecords.filter((record) => record.type === "debt" && record.destinationId === person.id) : [];
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 20)));
   const filterLayout = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16, alignItems: "start" } as const;
   const filterRow = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12, alignItems: "end" } as const;
@@ -311,13 +313,14 @@ export function FinanceWorkspace({ view }: { view: "dashboard" | "accounts" | "r
       {modal === "account" && <FinanceAccountModal defaultType={view === "debts" ? "Debt" : undefined} onClose={() => setModal(null)} />}
       {editingAccount && <FinanceAccountModal key={editingAccount.id} initial={editingAccount} onClose={() => setEditingAccount(null)} />}
       {modal === "record" && <FinanceRecordModal defaultType={view === "debts" && debtAccounts.length > 0 ? "debt" : undefined} onClose={() => setModal(null)} onSaved={history.refresh} />}
-      {person && <AppModal open title={person.name} onCancel={() => setPersonId(null)} footer={null} width={640}>
+      {person && <AppModal open title={person.name} onCancel={() => { setPersonId(null); setPersonSort("newest"); }} footer={null} width={640}>
         <Flex align="baseline" justify="space-between" gap={8} wrap style={{ marginBottom: 16 }}>
           <Typography.Text strong style={{ fontSize: 16 }}>{debtStatus(person, currency)}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>{personRecords.length} {personRecords.length === 1 ? "record" : "records"}{!history.ready && !history.error ? " · loading older records…" : ""}</Typography.Text>
         </Flex>
         {history.error && <Alert type="warning" title="Older records could not be loaded." action={<Button size="small" onClick={history.refresh}>Retry</Button>} style={{ marginBottom: 16 }} />}
-        {personRecords.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`No records with ${person.name} yet.`} /> : <Flex vertical gap={10}>{personRecords.map((record) => recordItem(record, true))}</Flex>}
+        {personRecords.length > 1 && <RecordSortSelect value={personSort} onChange={setPersonSort} />}
+        {personRecords.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`No records with ${person.name} yet.`} /> : <Flex vertical gap={10}>{sortRecords(personRecords, personSort).map((record) => recordItem(record, true))}</Flex>}
       </AppModal>}
       {editingRecord && <FinanceRecordModal key={editingRecord.id} initial={editingRecord} onClose={() => setEditingRecord(null)} onSaved={history.refresh} />}
     </div>
