@@ -13,7 +13,7 @@ import { sectionHasData, type OnboardingSection } from "@/lib/onboarding";
 const INTROS: Record<OnboardingSection, { title: string; body: string }> = {
   health: {
     title: "Welcome to Health",
-    body: "Log your weight, water, food, blood pressure and habits in a few taps, then watch your weekly averages and trends take shape.",
+    body: "Log your weight, water, food, blood pressure and habits in a few taps, then watch your weekly averages and trends take shape. Find foods in Database and your full history in Summary.",
   },
   journal: {
     title: "A little space for your day",
@@ -22,10 +22,6 @@ const INTROS: Record<OnboardingSection, { title: string; body: string }> = {
   finance: {
     title: "Know where your money goes",
     body: "Add an account, then track what comes in and out.",
-  },
-  records: {
-    title: "Your history, at a glance",
-    body: "Find foods in Database. Explore your health in Summary.",
   },
 };
 

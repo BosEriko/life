@@ -16,6 +16,7 @@ import {
   WalletOutlined,
 } from "@ant-design/icons";
 import type { CSSProperties, ComponentType } from "react";
+import { ChefHatIcon } from "@/components/chef-hat-icon";
 import type { Accent } from "@/lib/accents";
 import type { NavId } from "@/lib/nav-order";
 
@@ -28,10 +29,10 @@ export type NavItem = {
 };
 
 export const NAV: NavItem[] = [
-  { id: "health", key: "/health", label: "Health", accent: "habits", Icon: HeartOutlined },
+  { id: "health", key: "/health/dashboard", label: "Health", accent: "habits", Icon: HeartOutlined },
   { id: "journal", key: "/journal/notes", label: "Journal", accent: "notes", Icon: FileTextOutlined },
   { id: "finance", key: "/finance/dashboard", label: "Finance", accent: "water", Icon: WalletOutlined },
-  { id: "records", key: "/records/database", label: "Records", accent: "sodium", Icon: DatabaseOutlined },
+  { id: "recipe", key: "/recipe", label: "Recipe", accent: "sodium", Icon: ChefHatIcon },
 ];
 
 export type SubmenuTab = {
@@ -41,6 +42,14 @@ export type SubmenuTab = {
 };
 
 export const SUBMENUS: Record<string, { label: string; tabs: SubmenuTab[] }> = {
+  health: {
+    label: "Health",
+    tabs: [
+      { href: "/health/dashboard", label: "Dashboard", Icon: DashboardOutlined },
+      { href: "/health/database", label: "Database", Icon: DatabaseOutlined },
+      { href: "/health/summary", label: "Summary", Icon: UnorderedListOutlined },
+    ],
+  },
   finance: {
     label: "Finance",
     tabs: [
@@ -58,13 +67,6 @@ export const SUBMENUS: Record<string, { label: string; tabs: SubmenuTab[] }> = {
       { href: "/journal/tasks", label: "Tasks", Icon: ScheduleOutlined },
       { href: "/journal/todo", label: "To-do", Icon: CheckSquareOutlined },
       { href: "/journal/board", label: "Board", Icon: ProjectOutlined },
-    ],
-  },
-  records: {
-    label: "Records",
-    tabs: [
-      { href: "/records/database", label: "Database", Icon: DatabaseOutlined },
-      { href: "/records/summary", label: "Summary", Icon: UnorderedListOutlined },
     ],
   },
 };

@@ -6,7 +6,6 @@ import {
   CompassOutlined,
   CheckCircleFilled,
   CheckSquareOutlined,
-  DatabaseOutlined,
   DisconnectOutlined,
   FilePdfOutlined,
   FileTextOutlined,
@@ -22,6 +21,7 @@ import {
 import { Button, Collapse, Flex, Grid, theme, Typography } from "antd";
 import { AppFooter } from "@/components/app-footer";
 import { DashboardHeader } from "@/components/dashboard-header";
+import { ChefHatIcon } from "@/components/chef-hat-icon";
 import { DeviceScreenshot as Screenshot } from "@/components/device-screenshot";
 import { Icon } from "@/components/icon";
 import { accentColor, type Accent } from "@/lib/accents";
@@ -36,10 +36,10 @@ const CTA_CHIPS: { icon: ReactNode; label: string; value: string }[] = [
 ];
 
 const PILLARS: { icon: ReactNode; title: string; body: string; accent: Accent; showcase?: string }[] = [
-  { icon: <HeartOutlined />, title: "Health", body: "Log the basics in seconds and watch gentle trends take shape.", accent: "bp", showcase: "health" },
+  { icon: <HeartOutlined />, title: "Health", body: "Log the basics in seconds, watch trends take shape, and look back on your full history.", accent: "bp", showcase: "health" },
   { icon: <FileTextOutlined />, title: "Journal", body: "Write it down, plan it out, and check it off.", accent: "notes", showcase: "journal" },
   { icon: <WalletOutlined />, title: "Finance", body: "See where your money goes and how long it would last.", accent: "habits", showcase: "finance" },
-  { icon: <DatabaseOutlined />, title: "Records", body: "Look things up and look back on your full history.", accent: "weight" },
+  { icon: <ChefHatIcon />, title: "Recipe", body: "A place for your recipes. Coming soon.", accent: "weight" },
 ];
 
 const FEATURES: { key: string; icon: ReactNode; label: string; title: string; points: string[]; image: string; alt: string; width: number; height: number; device: "desktop" | "phone"; path: string; accent: Accent }[] = [

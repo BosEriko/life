@@ -18,7 +18,7 @@ export function RestartOnboardingCard() {
     saveOnboarding(user.uid, {
       checklistDismissed: false,
       welcomeTourDone: false,
-      introsDismissed: { health: false, journal: false, finance: false, records: false },
+      introsDismissed: { health: false, journal: false, finance: false },
     }).catch(() => message.error("Could not restart the getting-started guide."));
     router.push(`${home}?tour=welcome`);
   }

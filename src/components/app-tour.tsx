@@ -17,17 +17,21 @@ type StepSpec = { target: string | null; title: string; description: string };
 const TOURS: Record<TourName, StepSpec[]> = {
   welcome: [
     { target: null, title: "Welcome to Life Tracker", description: "Your health, plans, and money. Let’s take a quick look." },
-    { target: "main-nav", title: "Four sections", description: "Health, Journal, Finance, and Records. Switch sections here." },
+    { target: "main-nav", title: "Four sections", description: "Health, Journal, Finance, and Recipe. Switch sections here." },
     { target: "quick-log", title: "Quick actions", description: "Shortcuts for the page you’re on, plus a quick note from anywhere." },
     { target: "getting-started", title: "Your next steps", description: "Pick any action. Your progress updates as you go." },
     { target: "account", title: "Profile and settings", description: "Set your units, edit your details, or replay this tour." },
   ],
   health: [
+    { target: "submenu", title: "Health pages", description: "See your days in Dashboard, find foods in Database, and browse your history in Summary." },
     { target: "health-averages", title: "Your week at a glance", description: "Averages for weight, blood pressure, water, calories and sodium, compared with the week before. Values outside your ideal ranges are flagged." },
     { target: "health-trends", title: "Trends over time", description: "Switch between weight, blood pressure and water, and change the date range above to look further back." },
     { target: "health-habits", title: "Habits", description: "A heatmap of your good and bad habits, so streaks and slips are easy to spot." },
     { target: "health-recent", title: "Recent entries", description: "Everything you logged over the last week, day by day." },
-    { target: "page-actions", title: "Set your ideal ranges", description: "Tell the app what healthy looks like for you, and it flags anything outside those ranges." },
+    { target: "records-add", title: "Add a food or drink", description: "Name it and add calories and sodium. It shows up when you log meals." },
+    { target: "records-list", title: "Shared database", description: "Search everything you and others have added, and fix details." },
+    { target: "records-summary", title: "Your full history", description: "Browse every health entry you've logged, by date." },
+    { target: "page-actions", title: "Ranges and reports", description: "Set your ideal ranges from Dashboard, or download a PDF of your history from Summary." },
     { target: "quick-log", title: "Log in a tap", description: "On Health, this menu adds weight, water, blood pressure, food or habits. It always has a quick note too." },
   ],
   journal: [
@@ -48,14 +52,6 @@ const TOURS: Record<TourName, StepSpec[]> = {
     { target: "finance-charts", title: "Spending patterns", description: "Totals, trends, top categories, and savings rate for the period." },
     { target: "page-actions", title: "Start with an account", description: "Add an account or a person, then log what comes in and goes out." },
     { target: "quick-log", title: "Quick add", description: "Add an account or record from this menu on any Finance page." },
-  ],
-  records: [
-    { target: "submenu", title: "Records pages", description: "Find foods in Database and your health history in Summary." },
-    { target: "records-add", title: "Add a food or drink", description: "Name it and add calories and sodium. It shows up when you log meals." },
-    { target: "records-list", title: "Shared database", description: "Search everything you and others have added, and fix details." },
-    { target: "records-summary", title: "Your full history", description: "Browse every health entry you've logged, by date." },
-    { target: "page-actions", title: "Download a report", description: "Save a PDF of your history for any date range." },
-    { target: "quick-log", title: "Quick add", description: "Jump to adding a food or drink from this menu on any Records page." },
   ],
 };
 

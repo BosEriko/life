@@ -26,7 +26,7 @@ const MetricsChart = dynamic(
   },
 );
 
-export default function HealthPage() {
+export default function HealthDashboardPage() {
   const { token } = theme.useToken();
   const { ideals } = useHealthData();
   const [idealsOpen, setIdealsOpen] = useState(false);

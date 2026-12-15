@@ -1,4 +1,4 @@
-export type OnboardingSection = "health" | "journal" | "finance" | "records";
+export type OnboardingSection = "health" | "journal" | "finance";
 
 export type Onboarding = {
   checklistDismissed: boolean;
@@ -9,7 +9,7 @@ export type Onboarding = {
 export const EMPTY_ONBOARDING: Onboarding = {
   checklistDismissed: false,
   welcomeTourDone: false,
-  introsDismissed: { health: false, journal: false, finance: false, records: false },
+  introsDismissed: { health: false, journal: false, finance: false },
 };
 
 export function readOnboarding(value: unknown): Onboarding {
@@ -22,7 +22,6 @@ export function readOnboarding(value: unknown): Onboarding {
       health: intros.health === true,
       journal: intros.journal === true,
       finance: intros.finance === true,
-      records: intros.records === true,
     },
   };
 }

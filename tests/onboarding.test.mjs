@@ -55,8 +55,6 @@ test("section banners hide once the section is already in use", () => {
   assert.equal(sectionHasData("finance", { ...empty, financeAccounts: [{ deletedAt: "x" }] }), false);
   assert.equal(sectionHasData("finance", { ...empty, financeAccounts: [{}] }), true);
   assert.equal(sectionHasData("journal", { ...empty, tasks: [{}] }), true);
-  assert.equal(sectionHasData("records", empty), false);
-  assert.equal(sectionHasData("records", { ...empty, bpReadings: [{}] }), true);
   assert.equal(sectionHasData("health", empty), false);
   assert.equal(sectionHasData("health", { ...empty, waterLogs: [{}] }), true);
 });
@@ -68,6 +66,6 @@ test("onboarding flags default to off for missing or malformed profile data", ()
   assert.deepEqual(readOnboarding({ welcomeTourDone: true, introsDismissed: { finance: true, other: true } }), {
     checklistDismissed: false,
     welcomeTourDone: true,
-    introsDismissed: { health: false, journal: false, finance: true, records: false },
+    introsDismissed: { health: false, journal: false, finance: true },
   });
 });

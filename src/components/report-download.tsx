@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { FloatButton, Grid, theme } from "antd";
-import { CheckSquareOutlined, MenuOutlined, ScheduleOutlined, TransactionOutlined, WalletOutlined } from "@ant-design/icons";
+import { CheckSquareOutlined, DatabaseOutlined, MenuOutlined, ScheduleOutlined, TransactionOutlined, WalletOutlined } from "@ant-design/icons";
 import { usePathname, useRouter } from "next/navigation";
 import { BpModal } from "@/components/bp-modal";
 import { FinanceAccountModal } from "@/components/finance-account-modal";
@@ -214,13 +214,13 @@ export function ReportDownload() {
             className={`quick-action-health${collapsed ? " quick-action-health-collapsed" : ""}`}
           />
         </>}
-        {section === "records" && (
+        {section === "health" && pathname !== "/health/dashboard" && (
           <FloatButton
-            icon={<Icon name="intake" style={{ marginRight: 0, opacity: 1 }} />}
-            tooltip={tip("Add food or drink")}
-            aria-label="Add food or drink"
+            icon={<DatabaseOutlined style={accent("sodium")} />}
+            tooltip={tip("Add to database")}
+            aria-label="Add to database"
             onClick={() => {
-              if (pathname !== "/records/database") router.push("/records/database#add-item");
+              if (pathname !== "/health/database") router.push("/health/database#add-item");
               focusDatabaseAdd();
             }}
             className={`quick-action-health${collapsed ? " quick-action-health-collapsed" : ""}`}
