@@ -63,25 +63,20 @@ export function RecipeList({ view, catalog = [], hiddenId, onAdd, extra }: { vie
         </Card>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 12 }}>
-            {rows.slice(0, shown).map((row) => (
-              <Link key={row.key} href={recipeHref(row.id)} style={{ minWidth: 0 }}>
-                <Card size="small" hoverable style={{ height: "100%" }}>
-                  <Flex align="center" gap={12}>
-                    <div style={{ position: "relative", width: 64, height: 64, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: token.borderRadius, overflow: "hidden", background: token.colorFillSecondary, color: token.colorTextTertiary, fontSize: 26 }}>
-                      {row.image ? <Image src={row.image} alt="" fill unoptimized style={{ objectFit: "cover" }} /> : <ChefHatIcon />}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <Typography.Text strong style={{ display: "block", overflowWrap: "anywhere" }}>{row.title}</Typography.Text>
-                      <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>{row.meta}</Typography.Text>
-                      {row.provider && <Typography.Text type="secondary" style={{ display: "block", fontSize: 11 }}>Powered by spoonacular</Typography.Text>}
-                    </div>
-                    {row.saved && <HeartFilled aria-label="Saved" style={{ color: token.colorError }} />}
-                  </Flex>
-                </Card>
+          <Card styles={{ body: { padding: 0 } }} style={{ overflow: "hidden", boxShadow: token.boxShadowTertiary }}>
+            {rows.slice(0, shown).map((row, index) => (
+              <Link key={row.key} href={recipeHref(row.id)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderTop: index > 0 ? `1px solid ${token.colorBorderSecondary}` : undefined, color: token.colorText }}>
+                <div style={{ position: "relative", width: 56, height: 56, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: token.borderRadius, overflow: "hidden", background: token.colorFillSecondary, color: token.colorTextTertiary, fontSize: 24 }}>
+                  {row.image ? <Image src={row.image} alt="" fill unoptimized style={{ objectFit: "cover" }} /> : <ChefHatIcon />}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Typography.Text strong style={{ display: "block", overflowWrap: "anywhere" }}>{row.title}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>{row.meta}{row.provider && " · Powered by spoonacular"}</Typography.Text>
+                </div>
+                {row.saved && <HeartFilled aria-label="Saved" style={{ color: token.colorError }} />}
               </Link>
             ))}
-          </div>
+          </Card>
           {rows.length > shown && <Flex justify="center" style={{ marginTop: 16 }}><Button onClick={() => setShown(shown + PAGE)}>Show more</Button></Flex>}
           {rows.some((row) => row.provider) && <Typography.Text type="secondary" style={{ display: "block", marginTop: 16, fontSize: 12 }}><SpoonacularCredit /></Typography.Text>}
         </>

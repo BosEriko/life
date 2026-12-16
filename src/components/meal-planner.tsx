@@ -34,23 +34,25 @@ function DayCard({ day, meals, onAdd }: { day: string; meals: PlannedMeal[]; onA
     void deletePlannedMeal(user.uid, meal).catch(() => message.error("Could not remove the meal."));
   }
 
+  const mealTitle = (meal: PlannedMeal) => <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{meal.recipeId ? <Link href={recipeHref(meal.recipeId)}>{meal.title}</Link> : meal.title}</span>;
+  const removeButton = (meal: PlannedMeal) => <Button type="text" size="small" aria-label={`Remove ${meal.title}`} icon={<CloseOutlined />} onClick={() => remove(meal)} style={{ color: token.colorTextTertiary }} />;
+
   return (
     <Card size="small" title={dayjs(day).format("dddd, MMM D")} extra={today && <Tag color="success" style={{ marginInlineEnd: 0 }}>Today</Tag>} style={{ minWidth: 0, boxShadow: token.boxShadowTertiary, borderColor: today ? token.colorPrimary : undefined }}>
       <Flex vertical gap={12}>
-        {MEAL_SLOTS.map((slot) => (
-          <div key={slot}>
-            <Flex align="center" justify="space-between">
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{SLOT_LABELS[slot]}</Typography.Text>
-              <Button type="text" size="small" aria-label={`Add ${SLOT_LABELS[slot].toLowerCase()} on ${dayjs(day).format("dddd")}`} icon={<PlusOutlined />} onClick={() => onAdd(slot)} />
-            </Flex>
-            {meals.filter((meal) => meal.slot === slot).map((meal) => (
-              <Flex key={meal.id} align="flex-start" justify="space-between" gap={8}>
-                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{meal.recipeId ? <Link href={recipeHref(meal.recipeId)}>{meal.title}</Link> : meal.title}</span>
-                <Button type="text" size="small" aria-label={`Remove ${meal.title}`} icon={<CloseOutlined />} onClick={() => remove(meal)} style={{ color: token.colorTextTertiary }} />
+        {MEAL_SLOTS.map((slot) => {
+          const [planned, ...extra] = meals.filter((meal) => meal.slot === slot);
+          return (
+            <div key={slot}>
+              <Flex align="center" justify="space-between">
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{SLOT_LABELS[slot]}</Typography.Text>
+                {planned ? removeButton(planned) : <Button type="text" size="small" aria-label={`Add ${SLOT_LABELS[slot].toLowerCase()} on ${dayjs(day).format("dddd")}`} icon={<PlusOutlined />} onClick={() => onAdd(slot)} />}
               </Flex>
-            ))}
-          </div>
-        ))}
+              {planned && mealTitle(planned)}
+              {extra.map((meal) => <Flex key={meal.id} align="flex-start" justify="space-between" gap={8}>{mealTitle(meal)}{removeButton(meal)}</Flex>)}
+            </div>
+          );
+        })}
       </Flex>
     </Card>
   );

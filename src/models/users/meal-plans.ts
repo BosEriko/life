@@ -11,8 +11,8 @@ export function watchMealWeeks(uid: string, first: string, last: string, onChang
   return onSnapshot(weeks, (snapshot) => onChange(snapshot.docs.flatMap((week) => readMeals(week.data().meals))), onError);
 }
 
-export function savePlannedMeal(uid: string, { id, ...meal }: PlannedMeal) {
-  return setDoc(weekDoc(uid, weekStart(meal.day)), { meals: { [id]: meal } }, { merge: true });
+export function savePlannedMeal(uid: string, { id, ...meal }: PlannedMeal, replaced: Pick<PlannedMeal, "id">[] = []) {
+  return setDoc(weekDoc(uid, weekStart(meal.day)), { meals: { ...Object.fromEntries(replaced.map((old) => [old.id, deleteField()])), [id]: meal } }, { merge: true });
 }
 
 export function deletePlannedMeal(uid: string, meal: Pick<PlannedMeal, "id" | "day">) {
