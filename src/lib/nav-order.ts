@@ -6,7 +6,7 @@ export const SUBMENU_IDS = {
   health: ["dashboard", "database", "records"],
   journal: ["notes", "tasks", "todo", "board"],
   finance: ["dashboard", "accounts", "records", "budgets", "debts"],
-  food: ["dashboard", "planner", "saved", "history"],
+  food: ["dashboard", "planner", "recipes"],
 } as const;
 
 export type SubmenuSection = keyof typeof SUBMENU_IDS;
@@ -39,7 +39,7 @@ export function readSubmenuOrder(value: unknown): SubmenuOrder {
     health: readOrder(renamed(data.health ?? data.records, "summary", "records"), SUBMENU_IDS.health),
     journal: readOrder(data.journal, SUBMENU_IDS.journal),
     finance: readOrder(data.finance, SUBMENU_IDS.finance),
-    food: readOrder(data.food, SUBMENU_IDS.food),
+    food: readOrder(renamed(renamed(data.food, "saved", "recipes"), "history", "recipes"), SUBMENU_IDS.food),
   };
 }
 

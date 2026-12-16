@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  BookOutlined,
   CalendarOutlined,
   CheckSquareOutlined,
   DashboardOutlined,
@@ -7,7 +8,6 @@ import {
   FileTextOutlined,
   FundOutlined,
   HeartOutlined,
-  HistoryOutlined,
   IdcardOutlined,
   InteractionOutlined,
   MedicineBoxOutlined,
@@ -67,8 +67,7 @@ export const SUBMENUS: Record<string, { label: string; tabs: SubmenuTab[] }> = {
     tabs: [
       { href: "/food/dashboard", label: "Dashboard", Icon: DashboardOutlined },
       { href: "/food/planner", label: "Meal planner", Icon: CalendarOutlined },
-      { href: "/food/saved", label: "Saved", Icon: HeartOutlined },
-      { href: "/food/history", label: "History", Icon: HistoryOutlined },
+      { href: "/food/recipes", label: "Recipes", Icon: BookOutlined },
     ],
   },
   journal: {

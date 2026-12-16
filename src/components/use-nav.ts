@@ -7,7 +7,7 @@ import { isSubmenuSection, orderBy, type SubmenuSection } from "@/lib/nav-order"
 export type OrderedSubmenu = { section: string; label: string; tabs: (SubmenuTab & { id: string })[] };
 
 export function useNav() {
-  const { profile } = useUnitsContext();
+  const { profile, ready } = useUnitsContext();
   const ordered = (section: SubmenuSection): OrderedSubmenu => ({
     section,
     label: SUBMENUS[section].label,
@@ -21,5 +21,5 @@ export function useNav() {
     if (section === "personal") return { section, label: PROFILE_SUBMENU.label, tabs: PROFILE_SUBMENU.tabs.map((tab) => ({ ...tab, id: tab.href })) };
     return undefined;
   };
-  return { items, home: items[0].key, submenus, submenuFor };
+  return { ready, items, home: items[0].key, submenus, submenuFor };
 }

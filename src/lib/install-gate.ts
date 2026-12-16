@@ -10,10 +10,10 @@ export type InstallEvent = Event & {
 type InstallWindow = Window & { lifeInstall?: InstallEvent | null; lifeInstalled?: boolean };
 
 export function isOpenPath(pathname: string) {
-  return pathname.startsWith("/s/");
+  return pathname.startsWith("/s/") || pathname.startsWith("/food/recipe/");
 }
 
-export const installGateScript = `try{var w=window,d=document.documentElement,n=navigator,s=matchMedia("(display-mode: standalone)").matches||n.standalone===true;if(!s&&matchMedia("${HANDHELD}").matches){if(location.pathname.indexOf("/s/")!==0)d.setAttribute("${GATE_ATTRIBUTE}","");addEventListener("beforeinstallprompt",function(e){e.preventDefault();w.lifeInstall=e;dispatchEvent(new Event("${INSTALL_CHANGE}"))});addEventListener("appinstalled",function(){w.lifeInstall=null;w.lifeInstalled=true;dispatchEvent(new Event("${INSTALL_CHANGE}"))})}}catch(e){}`;
+export const installGateScript = `try{var w=window,d=document.documentElement,n=navigator,s=matchMedia("(display-mode: standalone)").matches||n.standalone===true;if(!s&&matchMedia("${HANDHELD}").matches){if(location.pathname.indexOf("/s/")!==0&&location.pathname.indexOf("/food/recipe/")!==0)d.setAttribute("${GATE_ATTRIBUTE}","");addEventListener("beforeinstallprompt",function(e){e.preventDefault();w.lifeInstall=e;dispatchEvent(new Event("${INSTALL_CHANGE}"))});addEventListener("appinstalled",function(){w.lifeInstall=null;w.lifeInstalled=true;dispatchEvent(new Event("${INSTALL_CHANGE}"))})}}catch(e){}`;
 
 export function isStandalone() {
   return matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;

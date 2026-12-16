@@ -933,6 +933,10 @@ body {
   max-width: 100%;
 }
 
+.app-shell > .page-cover:first-child {
+  margin-top: -32px;
+}
+
 .ant-tag.status-tag {
   display: inline-flex;
   align-items: center;

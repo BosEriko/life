@@ -66,6 +66,8 @@ export async function POST(request: Request) {
     const db = getAdminDb();
     await db.recursiveDelete(db.collection("users").doc(uid));
     await db.collection("claudeAccess").doc(uid).delete().catch(() => {});
+    const shared = await db.collection("sharedRecipes").where("uid", "==", uid).get();
+    await Promise.all(shared.docs.map((doc) => doc.ref.delete()));
     await getAdminAuth().deleteUser(uid);
     await ref.delete().catch(() => {});
     return Response.json({ ok: true });

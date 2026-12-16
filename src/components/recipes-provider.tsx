@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { App } from "antd";
 import { useAuth } from "@/components/auth-provider";
 import type { SavedRecipe, SeenRecipe, UserRecipe } from "@/lib/recipes";
-import { deleteRecipe, saveProviderRecipe, watchRecipes, watchSeenRecipes } from "@/models/users/recipes";
+import { deleteRecipe, saveProviderRecipe, saveSeenRecipe, watchRecipes, watchSeenRecipes } from "@/models/users/recipes";
 
 type Recipes = {
   recipes: UserRecipe[];
@@ -19,6 +19,19 @@ const RecipesContext = createContext<Recipes>({ recipes: [], ready: false, error
 
 export function useRecipes() {
   return useContext(RecipesContext);
+}
+
+export function useRecordSeen(id: string, recipe: Pick<SeenRecipe, "title" | "image"> | null) {
+  const { user } = useAuth();
+  const { seen } = useRecipes();
+  const title = recipe?.title;
+  const image = recipe?.image ?? null;
+  const unseen = seen.ready && !seen.error && !seen.recipes.some((item) => item.id === id);
+
+  useEffect(() => {
+    if (!user || !unseen || !title) return;
+    void saveSeenRecipe(user.uid, { id, title, image }).catch(() => {});
+  }, [user, unseen, id, title, image]);
 }
 
 export function RecipesProvider({ children }: { children: ReactNode }) {

@@ -24,7 +24,7 @@ test("items are sorted to match the order", () => {
 });
 
 test("sub-page order defaults per section and ignores pages from other sections", () => {
-  assert.deepEqual(readSubmenuOrder(undefined), { health: ["dashboard", "database", "records"], journal: ["notes", "tasks", "todo", "board"], finance: ["dashboard", "accounts", "records", "debts", "budgets"], food: ["dashboard", "planner", "saved", "history"] });
+  assert.deepEqual(readSubmenuOrder(undefined), { health: ["dashboard", "database", "records"], journal: ["notes", "tasks", "todo", "board"], finance: ["dashboard", "accounts", "records", "debts", "budgets"], food: ["dashboard", "planner", "recipes"] });
   const order = readSubmenuOrder({ health: ["records", "notes", "database"], finance: ["analytics", "notes"], journal: "board" });
   assert.deepEqual(order.health, ["dashboard", "records", "database"]);
   assert.deepEqual(order.finance, ["dashboard", "accounts", "records", "debts", "budgets"]);
@@ -47,4 +47,9 @@ test("a menu saved before Records joined Health keeps its order", () => {
   assert.deepEqual(readNavOrder(["recipe", "finance", "health", "journal"]), ["food", "finance", "health", "journal"]);
   assert.deepEqual(readSubmenuOrder({ records: ["summary", "database"] }).health, ["dashboard", "records", "database"]);
   assert.deepEqual(readSubmenuOrder({ records: ["summary", "database"], health: ["database", "dashboard", "summary"] }).health, ["database", "dashboard", "records"]);
+});
+
+test("a Food order saved before Saved and History merged keeps Recipes in their place", () => {
+  assert.deepEqual(readSubmenuOrder({ food: ["history", "dashboard", "saved", "planner"] }).food, ["recipes", "dashboard", "planner"]);
+  assert.deepEqual(readSubmenuOrder({ food: ["dashboard", "planner", "saved", "history"] }).food, ["dashboard", "planner", "recipes"]);
 });

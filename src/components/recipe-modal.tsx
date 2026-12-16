@@ -34,6 +34,7 @@ export function RecipeModal({ initial, onClose }: { initial?: OwnRecipe; onClose
       calories,
       sodium,
       note: note.trim(),
+      shared: initial?.shared ?? false,
       createdAt: initial?.createdAt || new Date().toISOString(),
     };
     const invalid = recipeValidation(recipe);

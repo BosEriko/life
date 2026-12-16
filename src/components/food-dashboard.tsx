@@ -13,15 +13,14 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeading } from "@/components/page-heading";
 import { RecipeList } from "@/components/recipe-list";
 import { RecipeModal } from "@/components/recipe-modal";
-import { useRecipes } from "@/components/recipes-provider";
+import { useRecipes, useRecordSeen } from "@/components/recipes-provider";
 import { SpoonacularCredit } from "@/components/spoonacular-credit";
-import { useMealWeek } from "@/components/use-meal-week";
+import { useMealWeeks } from "@/components/use-meal-weeks";
 import { useOnline } from "@/components/use-online";
 import { MEAL_SLOTS, SLOT_LABELS, weekStart } from "@/lib/meal-plan";
 import { recipeFacts, recipeHref } from "@/lib/recipes";
 import { fetchRecipeFeed, type RecipeFeed } from "@/models/recipe-feed";
 import { todayKey } from "@/models/users/dailies";
-import { saveSeenRecipe } from "@/models/users/recipes";
 
 export function FoodDashboard() {
   const { user } = useAuth();
@@ -29,9 +28,9 @@ export function FoodDashboard() {
   const { token } = theme.useToken();
   const screens = Grid.useBreakpoint();
   const online = useOnline();
-  const { savedIds, seen, toggleSave } = useRecipes();
+  const { savedIds, toggleSave } = useRecipes();
   const today = todayKey();
-  const { meals, ready: planReady, error: planError } = useMealWeek(weekStart(today));
+  const { meals, ready: planReady, error: planError } = useMealWeeks(weekStart(today));
   const todayMeals = MEAL_SLOTS.flatMap((slot) => meals.filter((meal) => meal.day === today && meal.slot === slot));
   const [attempt, setAttempt] = useState(0);
   const [feedState, setFeedState] = useState<{ uid: string; attempt: number; feed: RecipeFeed | null } | null>(null);
@@ -51,12 +50,7 @@ export function FoodDashboard() {
   const feed = feedResult?.feed ?? null;
   const daily = feed?.daily ?? null;
   const catalog = feed?.catalog ?? [];
-  const unseenDaily = user && daily && seen.ready && !seen.error && !seen.recipes.some((recipe) => recipe.recipeId === daily.recipeId) ? daily : null;
-
-  useEffect(() => {
-    if (!user || !unseenDaily) return;
-    void saveSeenRecipe(user.uid, unseenDaily).catch(() => {});
-  }, [user, unseenDaily]);
+  useRecordSeen(String(daily?.recipeId ?? ""), daily);
 
   const dailySaved = !!daily && savedIds.has(daily.recipeId);
 
@@ -92,20 +86,24 @@ export function FoodDashboard() {
         )}
       </Card>
 
-      <Card size="small" title="Today's meals" extra={<Link href="/food/planner">Meal planner</Link>} style={{ marginBottom: 24, boxShadow: token.boxShadowTertiary }}>
-        {planError ? <Typography.Text type="danger">Could not load your meal plan.</Typography.Text> : !planReady ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : todayMeals.length === 0 ? <Typography.Text type="secondary">Nothing planned for today.</Typography.Text> : (
-          <Flex vertical gap={8}>
-            {todayMeals.map((meal) => (
-              <Flex key={meal.id} gap={12}>
-                <Typography.Text type="secondary" style={{ width: 72, flexShrink: 0 }}>{SLOT_LABELS[meal.slot]}</Typography.Text>
-                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{meal.recipeId ? <Link href={recipeHref(meal.recipeId)}>{meal.title}</Link> : meal.title}</span>
-              </Flex>
-            ))}
-          </Flex>
-        )}
-      </Card>
+      <div style={{ display: "grid", gridTemplateColumns: screens.md === true ? "minmax(0, 1fr) minmax(0, 2fr)" : "minmax(0, 1fr)", gap: 24, alignItems: "start" }}>
+        <Card size="small" title="Today's meals" extra={<Link href="/food/planner">Meal planner</Link>} style={{ minWidth: 0, boxShadow: token.boxShadowTertiary }}>
+          {planError ? <Typography.Text type="danger">Could not load your meal plan.</Typography.Text> : !planReady ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : todayMeals.length === 0 ? <Typography.Text type="secondary">Nothing planned for today.</Typography.Text> : (
+            <Flex vertical gap={8}>
+              {todayMeals.map((meal) => (
+                <Flex key={meal.id} gap={12}>
+                  <Typography.Text type="secondary" style={{ width: 72, flexShrink: 0 }}>{SLOT_LABELS[meal.slot]}</Typography.Text>
+                  <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{meal.recipeId ? <Link href={recipeHref(meal.recipeId)}>{meal.title}</Link> : meal.title}</span>
+                </Flex>
+              ))}
+            </Flex>
+          )}
+        </Card>
 
-      <RecipeList view={filter} catalog={catalog} hiddenId={daily?.recipeId} onAdd={() => setAdding(true)} extra={<Segmented aria-label="Which recipes" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "own", label: "Mine" }]} />} />
+        <div style={{ minWidth: 0 }}>
+          <RecipeList view={filter} catalog={catalog} hiddenId={daily?.recipeId} onAdd={() => setAdding(true)} extra={<Segmented aria-label="Which recipes" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "own", label: "Mine" }]} />} />
+        </div>
+      </div>
 
       {adding && <RecipeModal onClose={() => setAdding(false)} />}
     </>

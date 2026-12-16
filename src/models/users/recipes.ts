@@ -22,6 +22,7 @@ export function mapRecipeDoc(snap: QueryDocumentSnapshot<DocumentData>): UserRec
     calories: data.calories ?? null,
     sodium: data.sodium ?? null,
     note: data.note ?? "",
+    shared: data.shared === true,
     createdAt: data.createdAt ?? "",
   };
 }
@@ -56,6 +57,6 @@ export function watchSeenRecipes(uid: string, onChange: (recipes: SeenRecipe[]) 
   return onSnapshot(seenDoc(uid), (snapshot) => onChange(readSeenRecipes(snapshot.data()?.recipes)), onError);
 }
 
-export function saveSeenRecipe(uid: string, { recipeId, title, image }: Pick<SeenRecipe, "recipeId" | "title" | "image">) {
-  return setDoc(seenDoc(uid), { recipes: { [recipeId]: { title, image, seenAt: new Date().toISOString() } } }, { merge: true });
+export function saveSeenRecipe(uid: string, { id, title, image }: Pick<SeenRecipe, "id" | "title" | "image">) {
+  return setDoc(seenDoc(uid), { recipes: { [id]: { title, image, seenAt: new Date().toISOString() } } }, { merge: true });
 }

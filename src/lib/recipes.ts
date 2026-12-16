@@ -55,26 +55,68 @@ export type OwnRecipe = {
   calories: number | null;
   sodium: number | null;
   note: string;
+  shared: boolean;
   createdAt: string;
 };
 
+export type SharedRecipe = RecipeDetails & { note: string };
+
 export type SavedRecipe = { id: string; kind: "saved"; recipeId: number; title: string; image: string | null; savedAt: string };
 
-export type SeenRecipe = { recipeId: number; title: string; image: string | null; seenAt: string };
+export type SeenRecipe = { id: string; title: string; image: string | null; seenAt: string };
+
+export function isProviderId(id: string) {
+  return /^[1-9]\d{0,11}$/.test(id);
+}
+
+export function isOwnId(id: string) {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
+}
 
 export function readSeenRecipes(value: unknown): SeenRecipe[] {
   if (!value || typeof value !== "object") return [];
   return Object.entries(value as Record<string, Partial<SeenRecipe> | null>)
-    .flatMap(([id, recipe]): SeenRecipe[] => (recipe && Number(id) > 0 && typeof recipe.title === "string" ? [{ recipeId: Number(id), title: recipe.title, image: recipe.image ?? null, seenAt: recipe.seenAt ?? "" }] : []))
-    .sort((a, b) => b.seenAt.localeCompare(a.seenAt) || b.recipeId - a.recipeId);
+    .flatMap(([id, recipe]): SeenRecipe[] => (recipe && (isProviderId(id) || isOwnId(id)) && typeof recipe.title === "string" ? [{ id, title: recipe.title, image: recipe.image ?? null, seenAt: recipe.seenAt ?? "" }] : []))
+    .sort((a, b) => b.seenAt.localeCompare(a.seenAt) || b.id.localeCompare(a.id, "en", { numeric: true }));
 }
 
 export type UserRecipe = OwnRecipe | SavedRecipe;
 
 export const RECIPE_LIMITS = { title: 120, lines: 100, line: 500, note: 2000 };
 
-export function recipeHref(id: string) {
-  return `/food/recipe/${encodeURIComponent(id)}`;
+export const RECIPE_TABS = ["cook", "nutrition", "about"] as const;
+export type RecipeTab = (typeof RECIPE_TABS)[number];
+
+export function recipeHref(id: string, tab?: RecipeTab) {
+  return `/food/recipe/${encodeURIComponent(id)}${tab ? `/${tab}` : ""}`;
+}
+
+export function readRecipePath(pathname: string): { id: string; tab: RecipeTab } {
+  const [, , , id = "", tab] = pathname.split("/");
+  return { id: decodeURIComponent(id), tab: RECIPE_TABS.find((value) => value === tab) ?? "cook" };
+}
+
+export function isRecipePath(pathname: string) {
+  return pathname.startsWith("/food/recipe/");
+}
+
+export function readSharedRecipe(data: Record<string, unknown> | undefined): SharedRecipe | null {
+  if (data?.kind !== "own" || data.shared !== true || typeof data.title !== "string") return null;
+  const number = (value: unknown) => (typeof value === "number" ? value : null);
+  const lines = (value: unknown) => (Array.isArray(value) ? value.filter((line): line is string => typeof line === "string") : []);
+  return {
+    title: data.title,
+    image: null,
+    servings: number(data.servings),
+    minutes: number(data.minutes),
+    ingredients: lines(data.ingredients),
+    steps: lines(data.steps),
+    calories: number(data.calories),
+    sodium: number(data.sodium),
+    sourceName: null,
+    sourceUrl: null,
+    note: typeof data.note === "string" ? data.note : "",
+  };
 }
 
 export function recipeFacts(minutes: number | null | undefined, calories: number | null | undefined) {

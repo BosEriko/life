@@ -8,7 +8,7 @@ import { useIsDark } from "@/components/theme-provider";
 import { accentColor } from "@/lib/accents";
 import type { NavItem } from "@/components/nav-items";
 import { useNav } from "@/components/use-nav";
-import { SubmenuTabs } from "@/components/submenu-tabs";
+import { MenuPlaceholder, SubmenuPlaceholder, SubmenuTabs } from "@/components/submenu-tabs";
 import { NotesModal } from "@/components/notes-modal";
 
 
@@ -19,7 +19,7 @@ export function MobileNav() {
   const { token } = theme.useToken();
   const dark = useIsDark();
   const [addOpen, setAddOpen] = useState(false);
-  const { items: navItems, submenuFor } = useNav();
+  const { ready: navReady, items: navItems, submenuFor } = useNav();
   const split = Math.ceil(navItems.length / 2);
   const leftItems = navItems.slice(0, split);
   const rightItems = navItems.slice(split);
@@ -45,6 +45,7 @@ export function MobileNav() {
   if (screens.md !== false) return null;
 
   const flatButton = (item: NavItem) => {
+    if (!navReady) return <span key={item.id} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 57 }}><MenuPlaceholder width={44} height={30} /></span>;
     const active = pathname.split("/")[1] === item.key.split("/")[1];
     return (
       <button
@@ -103,7 +104,7 @@ export function MobileNav() {
             borderTop: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
-          <SubmenuTabs tabs={submenu.tabs} pathname={pathname} variant="bottom" />
+          {navReady ? <SubmenuTabs tabs={submenu.tabs} pathname={pathname} variant="bottom" /> : <SubmenuPlaceholder count={submenu.tabs.length} variant="bottom" />}
         </nav>
       )}
       <nav

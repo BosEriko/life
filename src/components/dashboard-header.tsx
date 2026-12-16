@@ -19,7 +19,7 @@ import { Icon } from "@/components/icon";
 import { useIsDark } from "@/components/theme-provider";
 import { accentColor } from "@/lib/accents";
 import { useNav } from "@/components/use-nav";
-import { SubmenuTabs } from "@/components/submenu-tabs";
+import { MenuPlaceholder, SubmenuPlaceholder, SubmenuTabs } from "@/components/submenu-tabs";
 import { useAppTour } from "@/components/app-tour";
 import { NotificationBell } from "@/components/notification-bell";
 
@@ -34,7 +34,7 @@ export function DashboardHeader() {
   const router = useRouter();
   const pathname = usePathname();
   const { startTour } = useAppTour();
-  const { items: navItems, home, submenuFor } = useNav();
+  const { ready: navReady, items: navItems, home, submenuFor } = useNav();
   const compact = screens.md === false;
   const submenu = submenuFor(pathname);
 
@@ -177,7 +177,9 @@ export function DashboardHeader() {
           <Flex align="center" gap={28}>
             <nav aria-label="Primary" data-tour="main-nav">
               <Flex align="center" gap={8}>
-                {navItems.map((item) => {
+                {!navReady ? navItems.map((item) => (
+                  <span key={item.id} style={{ display: "inline-flex", alignItems: "center", height: 72, marginBlock: -12, paddingInline: 10 }}><MenuPlaceholder width={66} /></span>
+                )) : navItems.map((item) => {
                   const active = pathname.split("/")[1] === item.key.split("/")[1];
                   return (
                     <Link
@@ -257,7 +259,7 @@ export function DashboardHeader() {
           }}
         >
           <div style={{ maxWidth: 1200, margin: "0 auto", paddingInline: screens.md === true ? 20 : 12 }}>
-            <SubmenuTabs tabs={submenu.tabs} pathname={pathname} variant="header" />
+            {navReady ? <SubmenuTabs tabs={submenu.tabs} pathname={pathname} variant="header" /> : <SubmenuPlaceholder count={submenu.tabs.length} variant="header" />}
           </div>
         </nav>
       ) : null}

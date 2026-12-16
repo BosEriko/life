@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesRecipe, measuredIngredient, readSeenRecipes, recipeLines, recipeValidation, scaleIngredient, withoutNumbers } from "../src/lib/recipes.ts";
+import { matchesRecipe, measuredIngredient, isRecipePath, readRecipePath, readSeenRecipes, readSharedRecipe, recipeHref, recipeLines, recipeValidation, scaleIngredient, withoutNumbers } from "../src/lib/recipes.ts";
 import { readSpoonacularRecipe } from "../src/lib/spoonacular.ts";
 import { canSpend, claimState, ensureDaily, FRESH_MS, openRecipe, RETRY_MS, utcDay } from "../src/lib/recipe-cache.ts";
 
@@ -213,8 +213,41 @@ test("wine and taste are asked for once and kept through later refreshes", async
 });
 
 test("history lists the latest seen recipe first and skips broken entries", () => {
-  const seen = readSeenRecipes({ 5: { title: "Soup", seenAt: "2026-12-14" }, 9: { title: "Pasta", image: "x", seenAt: "2026-12-16" }, bad: { title: "No id" }, 3: null });
-  assert.deepEqual(seen.map((recipe) => recipe.recipeId), [9, 5]);
+  const seen = readSeenRecipes({ 5: { title: "Soup", seenAt: "2026-12-14" }, 9: { title: "Pasta", image: "x", seenAt: "2026-12-16" }, bad: { title: "No id" }, 3: null, "11111111-2222-3333-4444-555555555555": { title: "Shared adobo", seenAt: "2026-12-15" } });
+  assert.deepEqual(seen.map((recipe) => recipe.id), ["9", "11111111-2222-3333-4444-555555555555", "5"]);
   assert.equal(seen[1].image, null);
   assert.deepEqual(readSeenRecipes(undefined), []);
+});
+
+test("each recipe tab has its own address", () => {
+  assert.equal(recipeHref("42"), "/food/recipe/42");
+  assert.equal(recipeHref("42", "about"), "/food/recipe/42/about");
+  assert.deepEqual(readRecipePath("/food/recipe/42"), { id: "42", tab: "cook" });
+  assert.deepEqual(readRecipePath("/food/recipe/42/nutrition"), { id: "42", tab: "nutrition" });
+  assert.deepEqual(readRecipePath("/food/recipe/a%20b/nope"), { id: "a b", tab: "cook" });
+  assert.deepEqual(readRecipePath("/food/recipe"), { id: "", tab: "cook" });
+});
+
+test("only recipe pages are open to people who are not signed in", () => {
+  assert.equal(isRecipePath("/food/recipe/42/about"), true);
+  for (const path of ["/food/recipe", "/food/recipes", "/food/recipes/1", "/food/dashboard", "/health/dashboard"]) assert.equal(isRecipePath(path), false);
+});
+
+test("your own recipe is only readable by others while it is shared", () => {
+  const recipe = { kind: "own", title: "Adobo", servings: 4, minutes: 60, ingredients: ["1 kg chicken"], steps: ["Simmer."], calories: 500, sodium: 900, note: "Better tomorrow.", createdAt: "2026-12-01", shared: true };
+  assert.equal(readSharedRecipe({ ...recipe, shared: false }), null);
+  assert.equal(readSharedRecipe({ ...recipe, shared: undefined }), null);
+  assert.equal(readSharedRecipe({ ...recipe, kind: "saved" }), null);
+  assert.equal(readSharedRecipe(undefined), null);
+  const shared = readSharedRecipe({ ...recipe, secret: "x" });
+  assert.equal(shared.title, "Adobo");
+  assert.equal(shared.note, "Better tomorrow.");
+  assert.equal("secret" in shared || "createdAt" in shared, false);
+});
+
+test("a signed-out visitor gets the stored recipe and never spends points", async () => {
+  const details = { title: "Stored" };
+  const store = new Proxy({ cached: async (id) => (id === 7 ? { details, raw: {}, complete: false, fetchedAt: 0 } : null) }, { get: (target, name) => target[name] ?? (() => { throw new Error(`unexpected ${String(name)}`); }) });
+  assert.equal(await openRecipe(store, null, "", 7), details);
+  assert.equal(await openRecipe(store, null, "", 8), null);
 });

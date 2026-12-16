@@ -30,7 +30,7 @@ test("app pages drop route groups and skip dynamic, private, parallel and api fo
 
 test("the real app lists its static pages and leaves out the share-code page", () => {
   const pages = listAppPages(join(import.meta.dirname, "..", "src", "app"));
-  for (const path of ["/", "/login", "/register", "/finance/records", "/finance/analytics", "/journal/notes", "/health/dashboard", "/health/database", "/health/records", "/food/dashboard", "/food/planner", "/food/saved", "/food/history", "/food/recipe"]) {
+  for (const path of ["/", "/login", "/register", "/finance/records", "/finance/analytics", "/journal/notes", "/health/dashboard", "/health/database", "/health/records", "/food/dashboard", "/food/planner", "/food/recipes", "/food/recipe"]) {
     assert.ok(pages.includes(path), `${path} should be listed`);
   }
   assert.ok(!pages.some((path) => path.startsWith("/s") && path !== "/share"));

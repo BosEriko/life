@@ -26,42 +26,55 @@ function NutrientList({ items }: { items: Nutrient[] }) {
   );
 }
 
-export const SECTION_SCROLL_MARGIN = 60;
-
 export function IconTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   const { token } = theme.useToken();
   return <Flex align="center" gap={8}><span aria-hidden style={{ color: token.colorPrimary }}>{icon}</span>{children}</Flex>;
 }
 
-function aboutOf(extra: RecipeExtra) {
-  const tags = [...new Set([...extra.tags, ...extra.cuisines, ...extra.dishTypes, ...extra.occasions])];
-  const facts = ([
+export function recipeTags(extra: RecipeExtra) {
+  return [...new Set([...extra.tags, ...extra.cuisines, ...extra.dishTypes, ...extra.occasions])];
+}
+
+function factsOf(extra: RecipeExtra) {
+  return ([
     ["Prep", extra.prepMinutes !== null && `${extra.prepMinutes} min`],
     ["Cooking", extra.cookMinutes !== null && `${extra.cookMinutes} min`],
     ["Spoonacular score", extra.score !== null && `${extra.score} / 100`],
     ["Likes", extra.likes !== null && extra.likes.toLocaleString()],
     ["Smart points", extra.smartPoints !== null && extra.smartPoints],
   ] as [string, ReactNode][]).filter((fact) => fact[1] !== false);
-  return { tags, facts };
 }
 
 export function hasAbout(extra: RecipeExtra) {
-  const { tags, facts } = aboutOf(extra);
-  return !!extra.summary || tags.length > 0 || facts.length > 0;
+  return !!extra.summary || factsOf(extra).length > 0 || !!extra.taste || !!extra.wine;
 }
 
 export function RecipeAbout({ extra }: { extra: RecipeExtra }) {
   const { token } = theme.useToken();
-  const { tags, facts } = aboutOf(extra);
-  if (!hasAbout(extra)) return null;
+  const facts = factsOf(extra);
+  const card = { minWidth: 0, boxShadow: token.boxShadowTertiary };
+  const described = !!extra.summary || facts.length > 0;
   return (
-    <Card id="recipe-about" title={<IconTitle icon={<InfoCircleOutlined />}>About</IconTitle>} style={{ marginTop: 16, scrollMarginTop: SECTION_SCROLL_MARGIN, boxShadow: token.boxShadowTertiary }}>
+    <Flex vertical gap={16}>
+    {described && <Card title={<IconTitle icon={<InfoCircleOutlined />}>About</IconTitle>} style={card}>
       <Flex vertical gap={16}>
-        {extra.summary && <Typography.Paragraph ellipsis={{ rows: 3, expandable: "collapsible", symbol: (expanded) => (expanded ? "Show less" : "Show more") }} style={{ margin: 0 }}>{extra.summary}</Typography.Paragraph>}
-        {tags.length > 0 && <Flex gap={6} wrap>{tags.map((tag) => <Tag key={tag} style={{ marginInlineEnd: 0 }}>{tag}</Tag>)}</Flex>}
+        {extra.summary && <Typography.Paragraph style={{ margin: 0 }}>{extra.summary}</Typography.Paragraph>}
         {facts.length > 0 && <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3, lg: 4 }} items={facts.map(([label, children]) => ({ key: label, label, children }))} />}
       </Flex>
-    </Card>
+    </Card>}
+      {(extra.taste || extra.wine) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16, alignItems: "start" }}>
+        {extra.taste && <Card title={<IconTitle icon={<SmileOutlined />}>Taste</IconTitle>} style={card}>
+          {extra.taste.map((item) => <div key={item.name}>
+            <Flex justify="space-between"><Typography.Text>{item.name}</Typography.Text><Typography.Text type="secondary">{item.amount}</Typography.Text></Flex>
+            <Progress aria-label={item.name} percent={item.amount} showInfo={false} size="small" strokeColor={token.colorPrimary} />
+          </div>)}
+        </Card>}
+        {extra.wine && <Card title={<IconTitle icon={<StarOutlined />}>Wine pairing</IconTitle>} style={card}>
+          {extra.wine.wines.length > 0 && <Flex gap={6} wrap style={{ marginBottom: extra.wine.text ? 12 : 0 }}>{extra.wine.wines.map((wine) => <Tag key={wine} style={{ marginInlineEnd: 0 }}>{wine}</Tag>)}</Flex>}
+          {extra.wine.text && <Typography.Text>{extra.wine.text}</Typography.Text>}
+        </Card>}
+      </div>}
+    </Flex>
   );
 }
 
@@ -81,8 +94,7 @@ export function RecipeNutrition({ extra }: { extra: RecipeExtra }) {
   ].flatMap(({ show, ...section }) => (show ? [section] : []));
 
   return (
-    <Flex vertical gap={16} style={{ marginTop: 16 }}>
-      {extra.nutrients.length > 0 && <Card id="recipe-nutrition" title={<IconTitle icon={<PieChartOutlined />}>Nutrition per serving</IconTitle>} style={{ ...card, scrollMarginTop: SECTION_SCROLL_MARGIN }} extra={extra.servingWeight && <Typography.Text type="secondary">{quantity(extra.servingWeight)}</Typography.Text>}>
+    <Card title={<IconTitle icon={<PieChartOutlined />}>Nutrition per serving</IconTitle>} style={card} extra={extra.servingWeight && <Typography.Text type="secondary">{quantity(extra.servingWeight)}</Typography.Text>}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 16, marginBottom: 16 }}>
           {headline.map((item) => <div key={item.name}>
             <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>{item.name}</Typography.Text>
@@ -93,19 +105,6 @@ export function RecipeNutrition({ extra }: { extra: RecipeExtra }) {
         {extra.breakdown && <Typography.Paragraph type="secondary">Calories come from {Math.round(extra.breakdown.carbs)}% carbs, {Math.round(extra.breakdown.fat)}% fat and {Math.round(extra.breakdown.protein)}% protein.</Typography.Paragraph>}
         <Collapse size="small" items={sections} />
         <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginTop: 12 }}>Percentages are the share of a typical day&apos;s needs.</Typography.Text>
-      </Card>}
-      {(extra.taste || extra.wine) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16, alignItems: "start" }}>
-        {extra.taste && <Card title={<IconTitle icon={<SmileOutlined />}>Taste</IconTitle>} style={card}>
-          {extra.taste.map((item) => <div key={item.name}>
-            <Flex justify="space-between"><Typography.Text>{item.name}</Typography.Text><Typography.Text type="secondary">{item.amount}</Typography.Text></Flex>
-            <Progress aria-label={item.name} percent={item.amount} showInfo={false} size="small" strokeColor={token.colorPrimary} />
-          </div>)}
-        </Card>}
-        {extra.wine && <Card title={<IconTitle icon={<StarOutlined />}>Wine pairing</IconTitle>} style={card}>
-          {extra.wine.wines.length > 0 && <Flex gap={6} wrap style={{ marginBottom: extra.wine.text ? 12 : 0 }}>{extra.wine.wines.map((wine) => <Tag key={wine} style={{ marginInlineEnd: 0 }}>{wine}</Tag>)}</Flex>}
-          {extra.wine.text && <Typography.Text>{extra.wine.text}</Typography.Text>}
-        </Card>}
-      </div>}
-    </Flex>
+    </Card>
   );
 }

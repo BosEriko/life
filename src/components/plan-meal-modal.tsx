@@ -23,7 +23,7 @@ export function PlanMealModal({ day, slot, onClose }: { day: string; slot: MealS
   const { user } = useAuth();
   const { message } = App.useApp();
   const { token } = theme.useToken();
-  const { recipes } = useRecipes();
+  const { recipes, seen } = useRecipes();
   const [search, setSearch] = useState("");
   const [catalog, setCatalog] = useState<CatalogRecipe[]>([]);
 
@@ -36,13 +36,13 @@ export function PlanMealModal({ day, slot, onClose }: { day: string; slot: MealS
     return () => { active = false; };
   }, [user]);
 
-  const savedIds = new Set(recipes.flatMap((recipe) => (recipe.kind === "saved" ? [recipe.recipeId] : [])));
+  const known = new Set(recipes.map((recipe) => (recipe.kind === "saved" ? String(recipe.recipeId) : recipe.id)));
   const mine = [...recipes]
     .sort((a, b) => a.title.localeCompare(b.title))
     .map((recipe): Choice => (recipe.kind === "own" ? { title: recipe.title, recipeId: recipe.id, image: null } : { title: recipe.title, recipeId: String(recipe.recipeId), image: recipe.image }));
-  const past = catalog
-    .filter((recipe) => !savedIds.has(recipe.recipeId))
-    .map((recipe): Choice => ({ title: recipe.title, recipeId: String(recipe.recipeId), image: recipe.image }));
+  const past = [...new Map([...catalog.map((recipe) => ({ ...recipe, id: String(recipe.recipeId) })), ...seen.recipes].map((recipe) => [recipe.id, recipe])).values()]
+    .filter((recipe) => !known.has(recipe.id))
+    .map((recipe): Choice => ({ title: recipe.title, recipeId: recipe.id, image: recipe.image }));
   const choices = [...mine, ...past].filter((choice) => matchesRecipe(choice.title, search)).slice(0, SHOWN);
   const typed = search.trim();
 

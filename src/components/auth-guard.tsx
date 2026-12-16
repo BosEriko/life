@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { Flex } from "antd";
 import { useAuth } from "@/components/auth-provider";
 import { BrandLoader } from "@/components/brand-loader";
+import { isRecipePath } from "@/lib/recipes";
 
 const AUTH_ROUTES = ["/login", "/register"];
 
@@ -15,7 +16,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
   const isAuthRoute = AUTH_ROUTES.includes(pathname);
   const isPublicRoute =
-    pathname === "/" || isAuthRoute || pathname.startsWith("/s/");
+    pathname === "/" || isAuthRoute || pathname.startsWith("/s/") || isRecipePath(pathname);
 
   useEffect(() => {
     if (loading) return;

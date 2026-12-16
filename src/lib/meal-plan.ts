@@ -19,6 +19,13 @@ export function weekDays(start: string) {
   return Array.from({ length: 7 }, (_, index) => dayjs(start).add(index, "day").format("YYYY-MM-DD"));
 }
 
+export function monthWeeks(day: string) {
+  const last = weekStart(dayjs(day).endOf("month").format("YYYY-MM-DD"));
+  const weeks = [weekStart(dayjs(day).startOf("month").format("YYYY-MM-DD"))];
+  while (weeks[weeks.length - 1] < last) weeks.push(dayjs(weeks[weeks.length - 1]).add(7, "day").format("YYYY-MM-DD"));
+  return weeks;
+}
+
 export function readMeals(value: unknown): PlannedMeal[] {
   if (!value || typeof value !== "object") return [];
   return Object.entries(value as Record<string, Partial<PlannedMeal> | null>)

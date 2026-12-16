@@ -1,19 +1,36 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import Link from "next/link";
-import { Dropdown, theme } from "antd";
+import { Dropdown, Skeleton, theme } from "antd";
 import { DownOutlined, EllipsisOutlined } from "@ant-design/icons";
 import type { SubmenuTab } from "@/components/nav-items";
 import { splitTabs } from "@/lib/submenu-layout";
 
-type SubmenuTabsProps = { tabs: SubmenuTab[]; pathname: string; variant: "header" | "bottom" };
+export function MenuPlaceholder({ width, height = 14 }: { width: number; height?: number }) {
+  return <Skeleton.Node active style={{ display: "block", width, minWidth: 0, height, borderRadius: 6 }}><span /></Skeleton.Node>;
+}
+
+export function SubmenuPlaceholder({ count, variant }: { count: number; variant: SubmenuTabsProps["variant"] }) {
+  const header = variant === "header";
+  return (
+    <div role="status" aria-label="Loading menu" style={{ display: "flex", gap: header ? 8 : 4, overflow: "hidden" }}>
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} style={{ display: "flex", alignItems: "center", justifyContent: "center", flex: header ? "0 0 auto" : "1 0 auto", height: header ? 43 : 40, padding: header ? "0 10px" : "0 8px" }}>
+          <MenuPlaceholder width={header ? 84 : 48} height={header ? 14 : 24} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+type SubmenuTabsProps = { tabs: SubmenuTab[]; pathname: string; variant: "header" | "bottom"; onNavigate?: (event: MouseEvent, href: string) => void };
 
 export function SubmenuTabs(props: SubmenuTabsProps) {
   return <MeasuredSubmenuTabs key={JSON.stringify([props.variant, props.tabs.map((tab) => tab.href)])} {...props} />;
 }
 
-function MeasuredSubmenuTabs({ tabs, pathname, variant }: SubmenuTabsProps) {
+function MeasuredSubmenuTabs({ tabs, pathname, variant, onNavigate }: SubmenuTabsProps) {
   const { token } = theme.useToken();
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -79,13 +96,13 @@ function MeasuredSubmenuTabs({ tabs, pathname, variant }: SubmenuTabsProps) {
   const overflow = split ? split.overflow : [];
 
   return (
-    <div data-tour="submenu" style={{ position: "relative", minWidth: 0 }}>
+    <div data-tour={onNavigate ? undefined : "submenu"} style={{ position: "relative", minWidth: 0 }}>
       <div ref={rowRef} style={{ display: "flex", gap, overflow: "hidden", minWidth: 0 }}>
         {visible.map((index) => {
           const { href, label, Icon } = tabs[index];
           const active = index === activeIndex;
           return (
-            <Link key={href} href={href} aria-current={active ? "page" : undefined} style={tabStyle(active)}>
+            <Link key={href} href={href} prefetch={onNavigate ? false : undefined} onClick={onNavigate && ((event) => onNavigate(event, href))} aria-current={active ? "page" : undefined} style={tabStyle(active)}>
               <Icon style={iconStyle} />
               {label}
             </Link>
@@ -98,7 +115,7 @@ function MeasuredSubmenuTabs({ tabs, pathname, variant }: SubmenuTabsProps) {
             menu={{
               items: overflow.map((index) => {
                 const { href, label, Icon } = tabs[index];
-                return { key: href, icon: <Icon />, label: <Link href={href}>{label}</Link> };
+                return { key: href, icon: <Icon />, label: <Link href={href} onClick={onNavigate && ((event) => onNavigate(event, href))}>{label}</Link> };
               }),
             }}
           >
