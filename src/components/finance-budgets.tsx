@@ -500,7 +500,7 @@ export function FinanceBudgets() {
   };
   const TotalIcon = totalProgress.status === "over" ? WarningOutlined : totalProgress.status === "at-risk" ? ExclamationCircleOutlined : CheckCircleOutlined;
   const pillStyle = { color: "inherit", fontWeight: 600, background: "rgba(0, 0, 0, 0.22)", borderRadius: 999, paddingInline: 10 };
-  const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets. A record that fits more than one budget is counted once: label budgets come first, then the closest category, then the order of your list.${spendingView ? ` Outside budgets is spending this month that isn't in any of these budgets. Average spending is all your spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
+  const totalFormula = `Adds up your ${BUDGET_PERIOD_LABELS[totalPeriod].toLowerCase()} budgets. A record that fits more than one budget is counted once: label budgets come first, then the closest category, then the order of your list.${spendingAvailable ? " Outside budgets is spending this month that isn't in any of these budgets." : ""}${spendingView ? ` Average spending is all your spending per month from accounts that count toward statistics, over the last ${monthsText(totalAverage.hasExpenses ? totalAverage.monthsCovered : averageMonths)}${totalAverage.hasExpenses && totalAverage.monthsCovered < averageMonths ? ` (up to ${monthsText(averageMonths)})` : ""}, not counting this month. It's the same average as your emergency fund.` : ""}`;
   const counts = { "on-track": 0, "at-risk": 0, over: 0, flexible: 0 };
   const listedStatus = (budget: FinanceBudget): keyof typeof counts | null => { const status = states.get(budget.id)?.progress.status; if (!status || status === "under") return null; return budget.fixed && status === "on-track" ? "flexible" : status; };
   for (const budget of budgets) { const status = listedStatus(budget); if (status) counts[status] += 1; }
@@ -634,7 +634,7 @@ export function FinanceBudgets() {
               <TotalStat icon={<ShoppingOutlined />} label="Spent" value={money(totalSpent, currency)} />
               <TotalStat icon={<WalletOutlined />} label="Budget" value={money(totalAmount, currency)} />
               <TotalStat icon={<FieldTimeOutlined />} label={totalProgress.leftMinor < 0 ? "Over by" : "Left"} value={money(Math.abs(totalProgress.leftMinor), currency)} />
-              {spendingView && <TotalStat icon={<InboxOutlined />} label="Outside budgets" value={money(outsideSpent, currency)} action={<ViewButton label="View spending that isn't counted in any of these budgets" onClick={() => setOutsideOpen(true)} />} />}
+              {spendingAvailable && <TotalStat icon={<InboxOutlined />} label="Outside budgets" value={money(outsideSpent, currency)} action={<ViewButton label="View spending that isn't counted in any of these budgets" onClick={() => setOutsideOpen(true)} />} />}
               {spendingView && <TotalStat icon={<LineChartOutlined />} label="Average spending" value={totalAverage.hasExpenses ? `${money(totalAverage.average, currency)}/month` : "Not enough history"} />}
             </Flex>
             <div style={{ marginTop: 18 }}>
@@ -730,7 +730,7 @@ export function FinanceBudgets() {
       </>}
       {editing && <BudgetModal key={editing.id} initial={editing} onClose={() => setEditing(null)} />}
       {openBudget && <BudgetRecordsModal key={openBudget.id} budget={openBudget} date={viewDate} onClose={() => setOpenId(null)} />}
-      {outsideOpen && spendingView && <OutsideBudgetsModal records={outsideRecords} label={viewLabel} currency={currency} onClose={() => setOutsideOpen(false)} onChanged={history.refresh} />}
+      {outsideOpen && spendingAvailable && <OutsideBudgetsModal records={outsideRecords} label={viewLabel} currency={currency} onClose={() => setOutsideOpen(false)} onChanged={history.refresh} />}
       {recordOpen && <FinanceRecordModal onClose={() => setRecordOpen(false)} onSaved={() => {}} />}
     </div>
   );
